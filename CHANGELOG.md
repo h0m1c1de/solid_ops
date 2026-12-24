@@ -5,6 +5,14 @@
 - `SolidOps.extensions.permit` refuses a change and hides its button, for roles that may not use it
 - A navigation item is left out when its path is nil
 
+### Fixed
+
+- The rake tasks no longer run twice for each call
+
+### Security
+
+- Events no longer record the arguments of jobs that set `log_arguments = false`. All earlier versions did. Run `bin/rails solid_ops:redact_arguments` once to remove what they recorded; it finds jobs by their class, so delete the events of classes that were renamed or removed yourself
+
 ## [1.0.0.rc1] - 2026-12-24
 
 ### Breaking

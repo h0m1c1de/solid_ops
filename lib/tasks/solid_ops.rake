@@ -13,6 +13,12 @@ namespace :solid_ops do
     puts "SolidOps: Purged rows older than #{retention.inspect}"
   end
 
+  desc "Remove recorded arguments of jobs that set log_arguments = false"
+  task redact_arguments: :environment do
+    Rails.application.eager_load!
+    puts "SolidOps: removed the arguments from #{SolidOps::Event.redact_arguments!} events"
+  end
+
   desc "List what a move from Sidekiq to Solid Queue has to change"
   task sidekiq_scan: :environment do
     puts SolidOps::SidekiqScan.new(Rails.root).report

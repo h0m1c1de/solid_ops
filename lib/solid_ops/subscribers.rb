@@ -212,7 +212,8 @@ module SolidOps
           job_id: job.job_id,
           provider_job_id: job.provider_job_id,
           queue_name: job.queue_name,
-          arguments: safe_arguments(job.arguments)
+          # Rails' own switch for jobs whose arguments must not be written down.
+          **(job.class.log_arguments? ? { arguments: safe_arguments(job.arguments) } : {})
         }
       end
 

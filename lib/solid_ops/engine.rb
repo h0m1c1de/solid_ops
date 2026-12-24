@@ -4,11 +4,6 @@ module SolidOps
   class Engine < ::Rails::Engine
     isolate_namespace SolidOps
 
-    # Load rake tasks
-    rake_tasks do
-      load File.expand_path("../tasks/solid_ops.rake", __dir__)
-    end
-
     # Insert middleware early to assign correlation + request context
     initializer "solid_ops.middleware" do |app|
       app.middleware.insert_before(0, SolidOps::Middleware)

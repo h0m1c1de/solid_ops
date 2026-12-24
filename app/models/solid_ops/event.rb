@@ -61,6 +61,19 @@ module SolidOps
       older_than(before).delete_all
     end
 
+    # Removes arguments that were recorded for jobs with log_arguments = false,
+    # which every version before 1.0 did. Returns the number of events changed.
+    def self.redact_arguments!
+      hidden = job_events.distinct.pluck(:name).select do |name|
+        job_class = name.safe_constantize
+        job_class.respond_to?(:log_arguments?) && !job_class.log_arguments?
+      end
+
+      job_events.where(name: hidden).find_each.count do |event|
+        event.metadata.key?("arguments") && event.update_columns(metadata: event.metadata.except("arguments"))
+      end
+    end
+
     def self.stats_since(since = 1.hour.ago)
       where("occurred_at >= ?", since)
         .group(:event_type)
