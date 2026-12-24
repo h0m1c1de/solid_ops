@@ -48,11 +48,16 @@ RSpec.describe SolidOps::DashboardController, type: :request do
         event_type: "cache.read", name: "users/1",
         duration_ms: 1.5, occurred_at: 10.minutes.ago, metadata: { hit: true }
       )
+      SolidOps::Event.create!(
+        event_type: "cache.read", name: "users/2",
+        duration_ms: 1.5, occurred_at: 10.minutes.ago, metadata: { hit: false }
+      )
     end
 
-    it "renders the cache dashboard" do
+    it "renders the cache dashboard with the hit rate" do
       get "/solid_ops/dashboard/cache"
       expect(response).to have_http_status(:ok)
+      expect(response.body).to include("50.0%")
     end
   end
 

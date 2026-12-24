@@ -21,3 +21,7 @@ gem "solid_cable"
 gem "solid_cache"
 gem "solid_queue"
 gem "sqlite3"
+
+# Adapters for running the specs with DATABASE_URL
+gem "mysql2"
+gem "pg"
