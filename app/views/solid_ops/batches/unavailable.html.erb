@@ -1,0 +1,4 @@
+<%= page_title "Batches are not set up", "Batches need Solid Queue 1.7 or later and its batches migration." %>
+<pre>bundle update solid_queue
+bin/rails solid_queue:update
+bin/rails db:migrate</pre>

@@ -1,0 +1,20 @@
+<%= page_title "Errors", @error_groups.sampled? ? "Grouped from the latest #{number_with_delimiter(SolidOps::ErrorGroups::SAMPLE_SIZE)} failed jobs. Actions apply to those jobs." : "Failed jobs grouped by cause" %>
+<% if @groups.any? %>
+  <div class="scroll"><table>
+    <thead><tr><th class="num">Jobs</th><th>Error</th><th>Raised by</th><th>Latest</th><th></th></tr></thead>
+    <tbody>
+      <% @groups.each do |group| %>
+        <tr>
+          <td class="num"><strong><%= number_with_delimiter(group.failures) %></strong></td>
+          <td class="wide"><strong><%= group.exception_class %></strong> <%= group.message.to_s.truncate(200) %></td>
+          <td class="wide"><%= group.job_classes.first(3).join(", ") %><%= " and #{group.job_classes.size - 3} more" if group.job_classes.size > 3 %></td>
+          <td class="nowrap"><%= link_to time_ago_short(group.last_failed_at), solid_ops.job_path(group.sample_job_id) %></td>
+          <td class="num nowrap">
+            <%= action_button "Retry", solid_ops.bulk_jobs_path, params: { operation: "retry", fingerprint: group.fingerprint }, confirm: "Retry #{group.failures} jobs?" %>
+            <%= action_button "Discard", solid_ops.bulk_jobs_path, params: { operation: "discard", fingerprint: group.fingerprint }, confirm: "Discard #{group.failures} jobs? This cannot be undone.", tone: "danger" %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table></div>
+<% else %><p class="empty">No failed jobs.</p><% end %>

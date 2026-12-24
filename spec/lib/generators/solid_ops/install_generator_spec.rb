@@ -85,7 +85,7 @@ RSpec.describe SolidOps::Generators::InstallGenerator, type: :generator do
 
     # Stub shell-out methods so we don't actually run bundle/rake/rails
     allow(generator).to receive(:run)       # shell commands (bundle install, bin/rails generate ...)
-    allow(generator).to receive(:rake)      # rake tasks (railties:install:migrations)
+    allow(generator).to receive(:rake)      # rake tasks (solid_ops:install:migrations)
     allow(generator).to receive(:yes?).and_return(false) # interactive prompts default to "no"
 
     # Ensure gem_in_bundle? falls through to Gemfile content check
@@ -443,9 +443,9 @@ RSpec.describe SolidOps::Generators::InstallGenerator, type: :generator do
   # ── Migration installation ──────────────────────────────────────────
 
   describe "#install_solid_ops_migrations" do
-    it "runs the railties:install:migrations rake task" do
+    it "runs the solid_ops:install:migrations rake task" do
       gen = run_generator(%w[--queue])
-      expect(gen).to have_received(:rake).with("railties:install:migrations")
+      expect(gen).to have_received(:rake).with("solid_ops:install:migrations")
     end
 
     it "handles rake failure gracefully" do

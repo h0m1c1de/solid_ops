@@ -1,0 +1,16 @@
+<%= page_title @batch.description.presence || "Batch #{@batch.id}", "Batch #{@batch.id}" %>
+<dl class="stats">
+  <%= stat "State", state_tag(@batch.status) %>
+  <%= stat "Jobs", number_with_delimiter(@batch.total_jobs) %>
+  <%= stat "Still to finish", number_with_delimiter(@pending) %>
+  <%= stat "Failed", number_with_delimiter(@batch.failed_jobs), tone: ("bad" if @batch.failed_jobs.to_i.positive?) %>
+  <%= stat "Took", @batch.finished_at ? format_duration((@batch.finished_at - @batch.created_at) * 1000) : duration_since(@batch.created_at) %>
+</dl>
+<% if @batch.metadata.present? %><section><h2>Metadata</h2><pre><%= pretty_json(@batch.metadata) %></pre></section><% end %>
+<section>
+  <h2>Jobs</h2>
+  <% if @jobs.any? %>
+    <%= render "solid_ops/shared/jobs_table", jobs: @jobs %>
+    <%= render "solid_ops/shared/pagination", current_page: @current_page, total_pages: @total_pages, total_count: @total_count %>
+  <% else %><p class="empty">Its jobs have been cleared.</p><% end %>
+</section>

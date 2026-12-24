@@ -33,8 +33,8 @@ module SolidOps
 
         install_all = options[:all]
 
-        # If no flags given, ask
-        if !install_all && !options[:queue] && !options[:cache] && !options[:cable]
+        # Ask only when there is something left to install
+        if !install_all && !options[:queue] && !options[:cache] && !options[:cable] && missing_components?
           install_all = yes?("\n  Install all Solid components (Queue, Cache, Cable)? (y/n)")
         end
 
@@ -47,6 +47,7 @@ module SolidOps
         @install_cable = install_all || options[:cable] || gem_in_bundle?("solid_cable")
 
         if !@install_queue && !@install_cache && !@install_cable
+          install_solid_ops_migrations
           warn_no_components_selected
           return
         end
@@ -67,6 +68,10 @@ module SolidOps
         "solid_cache" => { label: "Solid Cache", purpose: "database-backed caching" },
         "solid_cable" => { label: "Solid Cable", purpose: "database-backed Action Cable" }
       }.freeze
+
+      def missing_components?
+        SOLID_COMPONENTS.keys.any? { |name| !gem_in_bundle?(name) }
+      end
 
       def detect_existing_components
         say ""
@@ -171,15 +176,14 @@ module SolidOps
 
       def install_solid_ops_migrations
         say "\n  Installing SolidOps migrations..."
-        # Use the standard Rails engine migration copy task (unscoped so it
-        # reliably copies from all engines — Rails skips duplicates by
-        # timestamp/name automatically).
-        rake "railties:install:migrations"
+        # Scoped to this engine: the unscoped task also copies the Active Storage,
+        # Action Mailbox and Action Text migrations.
+        rake "solid_ops:install:migrations"
         say "  ✓ Migrations copied. They will be applied when you run: bin/rails db:prepare", :green
       rescue StandardError => e
         # Fallback if the rake task fails (Spring, binstub issues, etc.)
         say "  \u26a0 Could not auto-install migrations: #{e.message}", :yellow
-        say "    Run manually: bin/rails railties:install:migrations", :yellow
+        say "    Run manually: bin/rails solid_ops:install:migrations", :yellow
       end
 
       def print_database_yml_instructions

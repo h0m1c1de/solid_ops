@@ -38,18 +38,26 @@ ActiveRecord::Migration.suppress_messages do
     end
   end
 
-  ActiveRecord::Base.connection.drop_table(:solid_ops_events, if_exists: true)
-  require File.expand_path("../db/migrate/20260224000100_create_solid_ops_events", __dir__)
-  CreateSolidOpsEvents.new.migrate(:up)
+  tables = ActiveRecord::Base.connection.tables.grep(/\Asolid_ops_/)
+  tables.each { |table| ActiveRecord::Base.connection.drop_table(table) }
+  Dir[File.expand_path("../db/migrate/*.rb", __dir__)].each do |file|
+    require file
+    File.basename(file, ".rb").sub(/\A\d+_/, "").camelize.constantize.new.migrate(:up)
+  end
 end
 
+Dir[File.expand_path("support/**/*.rb", __dir__)].each { |file| require file }
+
 RSpec.configure do |config|
+  config.include SolidQueueHelpers
+
   config.use_transactional_fixtures = true
   config.infer_spec_type_from_file_location!
   config.filter_rails_from_backtrace!
   config.raise_errors_for_deprecations!
 
   config.example_status_persistence_file_path = ".rspec_status"
+  config.include ActiveSupport::Testing::TimeHelpers
   config.disable_monkey_patching!
 
   config.expect_with :rspec do |c|
@@ -59,6 +67,8 @@ RSpec.configure do |config|
   # Reset SolidOps config between tests
   config.before(:each) do
     SolidOps.instance_variable_set(:@configuration, SolidOps::Configuration.new)
+    SolidOps.instance_variable_set(:@extensions, SolidOps::Extensions.new)
+    SolidOps.instance_variable_set(:@recorder, SolidOps::Recorder.new)
     SolidOps::Current.reset
   end
 end

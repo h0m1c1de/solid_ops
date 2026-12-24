@@ -1,0 +1,23 @@
+<%
+  peak = [points.map(&:last).max, 1].max
+  slot = 600.0 / points.size
+  total = points.sum(&:last)
+%>
+<figure class="chart <%= local_assigns[:tone] %>">
+  <svg viewBox="0 0 600 100" preserveAspectRatio="none" role="img" aria-label="<%= title %>: <%= number_with_delimiter(total) %> in total, peak <%= number_with_delimiter(peak) %>">
+    <% points.each_with_index do |(time, value), index| %>
+      <% height = value.zero? ? 0 : [value * 96.0 / peak, 2].max %>
+      <g>
+        <title><%= time.strftime("%b %-d %H:%M:%S") %>: <%= number_with_delimiter(value) %></title>
+        <rect class="hit" x="<%= (index * slot).round(2) %>" y="0" width="<%= slot.round(2) %>" height="100" />
+        <rect class="bar" x="<%= ((index * slot) + (slot * 0.12)).round(2) %>" y="<%= (100 - height).round(2) %>" width="<%= (slot * 0.76).round(2) %>" height="<%= height.round(2) %>" />
+      </g>
+    <% end %>
+    <line x1="0" x2="600" y1="100" y2="100" />
+  </svg>
+  <figcaption>
+    <span><%= points.first.first.strftime("%b %-d %H:%M") %></span>
+    <span>Peak <%= number_with_delimiter(total.zero? ? 0 : peak) %> per bar</span>
+    <span>Now</span>
+  </figcaption>
+</figure>

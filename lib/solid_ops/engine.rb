@@ -4,22 +4,6 @@ module SolidOps
   class Engine < ::Rails::Engine
     isolate_namespace SolidOps
 
-    # Serve the engine's precompiled CSS via the asset pipeline
-    initializer "solid_ops.assets" do |app|
-      if app.config.respond_to?(:assets) && app.config.assets.respond_to?(:paths)
-        app.config.assets.paths << root.join("app", "assets", "stylesheets")
-        app.config.assets.precompile += %w[solid_ops/application.css]
-      end
-    end
-
-    # Make engine migrations available to the host app automatically
-    initializer "solid_ops.migrations" do |app|
-      config.paths["db/migrate"].expanded.each do |expanded_path|
-        app.config.paths["db/migrate"] << expanded_path
-        ActiveRecord::Migrator.migrations_paths << expanded_path
-      end
-    end
-
     # Load rake tasks
     rake_tasks do
       load File.expand_path("../tasks/solid_ops.rake", __dir__)
@@ -44,14 +28,14 @@ module SolidOps
       end
     end
 
-    # Warn loudly if no auth_check is configured (dashboard is wide-open)
+    # Warn loudly if no auth_check is configured (the dashboard answers 401)
     initializer "solid_ops.auth_warning" do
       config.after_initialize do
-        unless SolidOps.configuration.auth_check.respond_to?(:call)
+        unless SolidOps.configuration.auth_check.respond_to?(:call) || SolidOps.configuration.open_access?
           Rails.logger.warn(
-            "[SolidOps] WARNING: No auth_check configured — the dashboard is publicly accessible. " \
+            "[SolidOps] WARNING: No auth_check configured, so the dashboard answers 401. " \
             "Set SolidOps.configure { |c| c.auth_check = ->(controller) { controller.current_user&.admin? } } " \
-            "in an initializer to restrict access."
+            "in an initializer, or c.allow_unauthenticated = true if your routes already protect it."
           )
         end
       end

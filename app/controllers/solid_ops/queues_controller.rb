@@ -19,7 +19,7 @@ module SolidOps
     def show
       @queue_name = params[:id]
       @paused = SolidQueue::Pause.exists?(queue_name: @queue_name)
-      @jobs = paginate(SolidQueue::Job.where(queue_name: @queue_name).order(created_at: :desc))
+      @jobs = paginate(SolidQueue::Job.where(queue_name: @queue_name).includes(*JOB_EXECUTIONS).order(created_at: :desc))
       @ready_count = SolidQueue::ReadyExecution.where(queue_name: @queue_name).count
       @scheduled_count = SolidQueue::ScheduledExecution.joins(:job).where(solid_queue_jobs: { queue_name: @queue_name }).count
       @claimed_count = SolidQueue::ClaimedExecution.joins(:job).where(solid_queue_jobs: { queue_name: @queue_name }).count

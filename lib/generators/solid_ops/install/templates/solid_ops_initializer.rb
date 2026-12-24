@@ -25,7 +25,16 @@ SolidOps.configure do |config|
   # Actor resolver — called with the Rack request to extract actor/user ID.
   # config.actor_resolver = ->(request) { request.env["warden"]&.user&.id }
 
-  # Authentication check — return true to allow access, false to deny.
-  # When nil (default), the dashboard is open to anyone who can reach the route.
+  # Authentication check: return true to allow access, false to deny.
+  # Without it the dashboard answers 401 everywhere except development and test.
   # config.auth_check = ->(controller) { controller.current_user&.admin? }
+
+  # Set this instead if your routes already protect the mounted engine.
+  # config.allow_unauthenticated = true
+
+  # Events are buffered in memory and written in bulk this often, in seconds.
+  # config.flush_interval = 2
+
+  # Fail the /solid_ops/health probe when a ready job has waited longer than this.
+  # config.health_max_latency = 5.minutes
 end

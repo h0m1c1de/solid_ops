@@ -10,7 +10,10 @@ module SolidOps
 
       cutoff = retention.ago
       deleted = SolidOps::Event.purge!(before: cutoff)
-      Rails.logger.info { "[SolidOps] Purged #{deleted} events older than #{cutoff}" }
+      deleted += SolidOps::JobFailure.purge!(before: cutoff)
+      deleted += SolidOps::JobStatus.purge!(before: cutoff)
+      deleted += SolidOps::UniqueLock.purge_expired!
+      Rails.logger.info { "[SolidOps] Purged #{deleted} rows older than #{cutoff}" }
     end
   end
 end
