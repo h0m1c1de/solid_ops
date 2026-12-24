@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+### Added
+
+- `SolidOps.extensions.permit` refuses a change and hides its button, for roles that may not use it
+- A navigation item is left out when its path is nil
+
 ## [1.0.0.rc1] - 2026-12-24
 
 ### Breaking

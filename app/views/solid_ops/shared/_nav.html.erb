@@ -10,7 +10,7 @@
   end
   groups["Cache"] = [["Entries", solid_ops.cache_entries_path], ["Cache activity", solid_ops.dashboard_cache_path]] if solid_cache_available?
   groups["Cable"] = [["Channels", solid_ops.channels_path], ["Cable activity", solid_ops.dashboard_cable_path]] if solid_cable_available?
-  extra = SolidOps.extensions.nav_items.map { |item| [item.label, item.path.call(self)] }
+  extra = SolidOps.extensions.nav_items.filter_map { |item| (path = item.path.call(self)) && [item.label, path] }
   groups["More"] = extra if extra.any?
 %>
 <nav class="side" aria-label="Main">

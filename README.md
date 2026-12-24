@@ -307,6 +307,14 @@ config.auth_check = ->(controller) {
 }
 ```
 
+To let some people look but not change, add a rule. Buttons that the rule refuses are hidden, and the request is answered with 403:
+
+```ruby
+SolidOps.extensions.permit do |controller, action|
+  controller.current_user.admin? || action.name.start_with?("retry")
+end
+```
+
 ### Automatic Purging
 
 Old events are not purged automatically. Set up a recurring job or cron:
