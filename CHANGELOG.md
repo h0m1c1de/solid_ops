@@ -1,24 +1,15 @@
 ## [Unreleased]
 
-### Added
-
-- `SolidOps.extensions.permit` refuses a change and hides its button, for roles that may not use it
-- A navigation item is left out when its path is nil
-
-### Fixed
-
-- The rake tasks no longer run twice for each call
-
-### Security
-
-- Events no longer record the arguments of jobs that set `log_arguments = false`. All earlier versions did. Run `bin/rails solid_ops:redact_arguments` once to remove what they recorded; it finds jobs by their class, so delete the events of classes that were renamed or removed yourself
-
 ## [1.0.0.rc1] - 2026-12-24
 
 ### Breaking
 
 - Without an `auth_check` the dashboard answers 401 outside development and test. Set `auth_check`, or `allow_unauthenticated` if the route is protected
 - There are new tables: run `bin/rails solid_ops:install:migrations` and `bin/rails db:migrate`
+
+### Security
+
+- Events no longer record the arguments of jobs that set `log_arguments = false`. All earlier versions did. Run `bin/rails solid_ops:redact_arguments` once to remove what they recorded; it finds jobs by their class, so delete the events of classes that were renamed or removed yourself
 
 ### Added
 
@@ -29,9 +20,12 @@
 - Batch pages, and run now, add and remove for recurring tasks
 - Health probe at `/health` and `bin/rails solid_ops:health`
 - `SolidOps.extensions` for navigation items, dashboard panels and authorization of changes
+- `SolidOps.extensions.permit` refuses a change and hides its button, for roles that may not use it
+- A navigation item is left out when its path is nil
 
 ### Fixed
 
+- The rake tasks no longer run twice for each call
 - Installing in a new application no longer fails with "table solid_ops_events already exists", and no longer copies the migrations of other engines
 - Failed jobs show their real error instead of "Unknown"
 - Scheduled and blocked jobs are no longer shown as ready
