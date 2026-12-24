@@ -10,7 +10,7 @@ Gem::Specification.new do |spec|
 
   spec.summary = "Rails-native observability and control plane for the Solid Trifecta"
   spec.description = "SolidOps provides a real-time dashboard and management UI for Solid Queue, " \
-                     "Solid Cache, and Solid Cable — built as a mountable Rails engine with zero JavaScript dependencies."
+                     "Solid Cache, and Solid Cable — built as a mountable Rails engine with no JavaScript packages."
   spec.homepage = "https://github.com/h0m1c1de/solid_ops"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.2.0"
@@ -27,9 +27,7 @@ Gem::Specification.new do |spec|
   spec.files = IO.popen(%w[git ls-files -z], chdir: __dir__, err: IO::NULL) do |ls|
     ls.readlines("\x0", chomp: true).reject do |f|
       (f == gemspec) ||
-        f.start_with?(*%w[bin/ Gemfile .gitignore .rspec spec/ .github/ .rubocop.yml]) ||
-        f.start_with?(*%w[node_modules/ package.json package-lock.json tailwind.config.js]) ||
-        f == "app/assets/stylesheets/solid_ops/application.tailwind.css"
+        f.start_with?(*%w[bin/ Gemfile .gitignore .rspec spec/ .github/ .rubocop.yml])
     end
   end
   spec.bindir = "exe"

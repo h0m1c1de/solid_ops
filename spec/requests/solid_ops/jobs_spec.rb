@@ -14,7 +14,7 @@ RSpec.describe "SolidOps::JobsController", type: :request do
     SolidQueue::Job.create!(
       queue_name: "default",
       class_name: "TestJob",
-      arguments: '["hello"]',
+      arguments: { "job_class" => "TestJob", "arguments" => ["hello"] },
       created_at: Time.current
     )
   end

@@ -7,7 +7,7 @@ module SolidOps
     SERIALIZATION_KEY = "solid_ops_meta"
 
     included do
-      around_perform do |_job, block|
+      around_perform do |job, block|
         meta = @solid_ops_meta
 
         if meta
@@ -22,9 +22,16 @@ module SolidOps
         else
           block.call
         end
-      ensure
-        SolidOps::Current.reset
+      rescue StandardError => e
+        SolidOps::JobExtension.record_failure(job, e)
+        raise
       end
+    end
+
+    def self.record_failure(job, error)
+      return unless SolidOps.configuration.enabled
+
+      SolidOps.recorder.push("SolidOps::JobFailure", [SolidOps::JobFailure.attributes_from(job, error)])
     end
 
     # Inject current context into the serialized job payload (called during enqueue)

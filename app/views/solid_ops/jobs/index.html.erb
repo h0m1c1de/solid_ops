@@ -1,0 +1,25 @@
+<%
+  filters = @query.filters
+  matched = "#{number_with_delimiter(@total_count)}#{"+" if @count_capped} matching jobs"
+%>
+<%= page_title "Jobs", matched do %>
+  <% if @jobs.any? && @query.state == "failed" %>
+    <%= action_button "Retry all matching", solid_ops.bulk_jobs_path, params: filters.merge(operation: "retry"), confirm: "Retry #{matched}?" %>
+  <% end %>
+  <% if @jobs.any? && %w[failed ready scheduled blocked].include?(@query.state) %>
+    <%= action_button "Discard all matching", solid_ops.bulk_jobs_path, params: filters.merge(operation: "discard"), confirm: "Discard #{matched}? This cannot be undone.", tone: "danger" %>
+  <% end %>
+<% end %>
+<form class="filters" method="get" action="<%= solid_ops.jobs_path %>">
+  <label>State <%= select_tag :state, options_for_select(SolidOps::JobQuery::STATES.map { |s| [s == "claimed" ? "running" : s, s] }, filters[:state]), include_blank: "All" %></label>
+  <label>Queue <%= select_tag :queue, options_for_select(@queue_names, filters[:queue]), include_blank: "All" %></label>
+  <label>Class <%= text_field_tag :job_class, filters[:job_class] %></label>
+  <label>Error class <%= text_field_tag :error, filters[:error] %></label>
+  <label>Created <%= select_tag :period, options_for_select(SolidOps::JobQuery::PERIODS.keys.map { |p| ["last #{p}", p] }, filters[:period]), include_blank: "Any time" %></label>
+  <label>Search class, job id or arguments <%= search_field_tag :q, filters[:q], size: 28 %></label>
+  <button class="button primary">Filter</button> <%= link_to "Clear", solid_ops.jobs_path %>
+</form>
+<% if @jobs.any? %>
+  <%= render "solid_ops/shared/jobs_table", jobs: @jobs %>
+  <%= render "solid_ops/shared/pagination", current_page: @current_page, total_pages: @total_pages, total_count: @total_count %>
+<% else %><p class="empty">No jobs match these filters.</p><% end %>

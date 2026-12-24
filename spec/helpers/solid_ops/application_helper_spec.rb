@@ -3,73 +3,23 @@
 require "rails_helper"
 
 RSpec.describe SolidOps::ApplicationHelper, type: :helper do
-  describe "#event_pill_class" do
-    it "returns cable styling for cable events" do
-      result = helper.event_pill_class("cable.broadcast")
-      expect(result).to include("bg-purple-50")
+  describe "#pretty_json" do
+    it "formats objects and JSON strings" do
+      expect(helper.pretty_json('{"a":1}')).to eq(helper.pretty_json({ "a" => 1 }))
     end
 
-    it "returns job styling for job events" do
-      result = helper.event_pill_class("job.perform")
-      expect(result).to include("bg-blue-50")
-    end
-
-    it "returns cache styling for cache events" do
-      result = helper.event_pill_class("cache.read")
-      expect(result).to include("bg-emerald-50")
-    end
-
-    it "returns default styling for unknown event types" do
-      result = helper.event_pill_class("custom.event")
-      expect(result).to include("bg-gray-50")
-    end
-  end
-
-  describe "#status_pill" do
-    %w[ready claimed failed blocked scheduled finished paused].each do |status|
-      it "returns styling for #{status}" do
-        result = helper.status_pill(status)
-        expect(result).to include("inline-flex")
-        expect(result).to include("rounded-full")
-      end
-    end
-
-    it "returns ready styling" do
-      expect(helper.status_pill("ready")).to include("bg-yellow-50")
-    end
-
-    it "returns claimed styling" do
-      expect(helper.status_pill("claimed")).to include("bg-blue-50")
-    end
-
-    it "returns failed styling" do
-      expect(helper.status_pill("failed")).to include("bg-red-50")
-    end
-
-    it "returns blocked styling" do
-      expect(helper.status_pill("blocked")).to include("bg-orange-50")
-    end
-
-    it "returns scheduled styling" do
-      expect(helper.status_pill("scheduled")).to include("bg-indigo-50")
-    end
-
-    it "returns finished styling" do
-      expect(helper.status_pill("finished")).to include("bg-emerald-50")
-    end
-
-    it "returns paused styling" do
-      expect(helper.status_pill("paused")).to include("bg-gray-50")
-    end
-
-    it "returns default styling for unknown statuses" do
-      expect(helper.status_pill("unknown")).to include("bg-gray-50")
+    it "returns text that is not JSON as it is" do
+      expect(helper.pretty_json("plain")).to eq("plain")
     end
   end
 
   describe "#format_duration" do
     it "returns dash for nil" do
       expect(helper.format_duration(nil)).to eq("—")
+    end
+
+    it "keeps zero short" do
+      expect(helper.format_duration(0)).to eq("0ms")
     end
 
     it "formats sub-millisecond durations" do

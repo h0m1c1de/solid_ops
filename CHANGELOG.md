@@ -1,6 +1,27 @@
 ## [Unreleased]
 
+### Breaking
+
+- Without an `auth_check` the dashboard answers 401 outside development and test. Set `auth_check`, or `allow_unauthenticated` if the route is protected
+- There are new tables: run `bin/rails solid_ops:install:migrations` and `bin/rails db:migrate`
+
+### Added
+
+- Job browser with filters, search and bulk actions, and error groups
+- Failure history that keeps every failed attempt
+- `SolidOps::Unique` for unique pending jobs, `SolidOps::Trackable` for status and progress
+- `SolidOps::SidekiqCompat` and `bin/rails solid_ops:sidekiq_scan` for a move from Sidekiq
+- Batch pages, and run now, add and remove for recurring tasks
+- Health probe at `/health` and `bin/rails solid_ops:health`
+- `SolidOps.extensions` for navigation items, dashboard panels and authorization of changes
+
 ### Fixed
+
+- Installing in a new application no longer fails with "table solid_ops_events already exists", and no longer copies the migrations of other engines
+- Failed jobs show their real error instead of "Unknown"
+- Scheduled and blocked jobs are no longer shown as ready
+- Queues and channels with a dot in their name have working pages
+- Running jobs can no longer be deleted
 
 - Installing on MySQL 8 no longer fails: the events migration does not set a default on a JSON column
 - The job and cache dashboards no longer return a 500 error on PostgreSQL
@@ -11,6 +32,10 @@
 - The gem no longer packages `.DS_Store` and `log/test.log`
 
 ### Changed
+
+- New dashboard design with dark mode, charts and keyboard access; Tailwind and Google Fonts are gone, and the engine serves its own files
+- Events are written in bulk from a background thread, so requests and jobs do not wait for them
+- The installer asks about Solid components only when one is missing
 
 - Specs run against the schemas shipped by Solid Queue, Solid Cache and Solid Cable; set `DATABASE_URL` to run them on PostgreSQL or MySQL
 

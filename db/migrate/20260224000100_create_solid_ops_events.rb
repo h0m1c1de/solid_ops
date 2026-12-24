@@ -1,7 +1,11 @@
 # frozen_string_literal: true
 
 class CreateSolidOpsEvents < ActiveRecord::Migration[7.1]
-  def change
+  def up
+    # Up to 0.2.1 the engine ran this migration from inside the gem, so the
+    # table can exist in apps that copy the migration for the first time.
+    return if table_exists?(:solid_ops_events)
+
     create_table :solid_ops_events do |t|
       t.string :event_type, null: false
       t.string :name, null: false
@@ -29,5 +33,9 @@ class CreateSolidOpsEvents < ActiveRecord::Migration[7.1]
     add_index :solid_ops_events, :actor_id
     add_index :solid_ops_events, :name
     add_index :solid_ops_events, %i[event_type occurred_at]
+  end
+
+  def down
+    drop_table :solid_ops_events
   end
 end

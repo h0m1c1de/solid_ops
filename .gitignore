@@ -14,10 +14,6 @@ Gemfile.lock
 
 SolidOps.md
 
-# Node.js (only used for building Tailwind CSS at dev/release time)
-node_modules/
-package.json
-package-lock.json
 
 # Local artifacts
 .DS_Store

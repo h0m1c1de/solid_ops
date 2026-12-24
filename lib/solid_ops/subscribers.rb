@@ -3,8 +3,7 @@
 module SolidOps
   module Subscribers
     # MySQL string columns hold 255 characters; cache keys are often longer.
-    MAX_NAME_LENGTH = 255
-    BULK_INSERT_SIZE = 500
+    MAX_STRING_LENGTH = 255
 
     class << self
       def install!
@@ -149,37 +148,17 @@ module SolidOps
       end
 
       def record_event!(**event)
-        return unless SolidOps.configuration.sample?
-
-        recording { SolidOps::Event.create!(event_attributes(**event)) }
+        record_events!([event])
       end
 
-      # Bulk insert, so perform_all_later never costs one query per job.
       def record_events!(events)
+        return if SolidOps::Recorder.writing?
+
         sampled = events.select { SolidOps.configuration.sample? }
-        return if sampled.empty?
-
-        recording do
-          sampled.each_slice(BULK_INSERT_SIZE) do |slice|
-            SolidOps::Event.insert_all!(slice.map { |event| event_attributes(**event) })
-          end
-        end
-      end
-
-      # Guards against recursion (our own writes emit notifications) and makes
-      # sure a recording failure never reaches the host application.
-      def recording
-        return if Thread.current[:solid_ops_recording]
-
-        begin
-          Thread.current[:solid_ops_recording] = true
-          yield
-        rescue StandardError => e
-          Rails.logger.warn("[SolidOps] Failed to record event: #{e.class}: #{e.message}") if defined?(Rails.logger)
-          nil
-        ensure
-          Thread.current[:solid_ops_recording] = false
-        end
+        SolidOps.recorder.push("SolidOps::Event", sampled.map { |event| event_attributes(**event) })
+      rescue StandardError => e
+        Rails.logger&.warn("[SolidOps] Failed to record event: #{e.class}: #{e.message}")
+        nil
       end
 
       def event_attributes(event_type:, name:, duration_ms:, metadata:)
@@ -191,15 +170,20 @@ module SolidOps
 
         {
           event_type: event_type,
-          name: name.to_s.truncate(MAX_NAME_LENGTH),
-          correlation_id: SolidOps::Current.correlation_id,
-          request_id: SolidOps::Current.request_id,
-          tenant_id: SolidOps::Current.tenant_id,
-          actor_id: SolidOps::Current.actor_id,
+          name: clip(name.to_s),
+          correlation_id: clip(SolidOps::Current.correlation_id),
+          request_id: clip(SolidOps::Current.request_id),
+          tenant_id: clip(SolidOps::Current.tenant_id),
+          actor_id: clip(SolidOps::Current.actor_id),
           duration_ms: duration_ms,
           occurred_at: Time.current,
           metadata: meta
         }
+      end
+
+      # PostgreSQL rejects invalid UTF-8 and null bytes, which cache keys can hold.
+      def clip(value)
+        value.to_s.scrub.delete("\u0000").truncate(MAX_STRING_LENGTH) unless value.nil?
       end
 
       def truncate_meta(meta)

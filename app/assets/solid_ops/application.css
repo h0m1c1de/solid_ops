@@ -1,0 +1,116 @@
+/* Solid Ops dashboard. Written by hand, no build step. Everything is scoped to .so */
+.so {
+  color-scheme: light dark;
+  --paper: #fbfaf7; --panel: #ffffff; --ink: #1c1d1a; --muted: #5d5f58; --line: #d9d6cc; --row: #f3f1ea;
+  --accent: #0b5d66; --on-accent: #ffffff; --good: #1f6b3a; --warn: #8a5300; --bad: #b42318;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  margin: 0; min-height: 100vh; display: grid; grid-template-columns: 13rem minmax(0, 1fr);
+  background: var(--paper); color: var(--ink);
+  font: 400 0.9375rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  .so {
+    --paper: #161714; --panel: #1d1e1b; --ink: #eceae3; --muted: #a9a99f; --line: #393a34; --row: #262722;
+    --accent: #6cc3cc; --on-accent: #0e1b1d; --good: #79c794; --warn: #e2ab55; --bad: #f58a7d;
+  }
+}
+.so *, .so *::before, .so *::after { box-sizing: border-box; }
+.so a { color: var(--accent); text-underline-offset: 0.18em; }
+.so :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.so h1, .so h2, .so p, .so dl, .so dd, .so pre, .so ul { margin: 0; }
+.so h1 { font-size: 1.75rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.so h2 { font-size: 1.0625rem; line-height: 1.35; font-weight: 650; }
+.so code, .so pre, .so .mono { font-family: var(--mono); font-size: 0.8125rem; }
+.so .num { text-align: right; font-variant-numeric: tabular-nums; }
+.so .muted { color: var(--muted); }
+.so .bad { color: var(--bad); }
+.so .skip { position: absolute; left: -999px; }
+.so .skip:focus { left: 1rem; top: 1rem; z-index: 1; background: var(--panel); padding: 0.5rem 1rem; }
+
+/* Navigation */
+.so .side { border-right: 1px solid var(--line); padding: 1.5rem 0; }
+.so .brand { display: block; padding: 0 1.25rem 1.25rem; font-weight: 700; font-size: 1.0625rem; color: var(--ink); text-decoration: none; }
+.so .side ul { list-style: none; padding: 0; margin-bottom: 1.25rem; }
+.so .side li.group { padding: 0 1.25rem 0.25rem; font-size: 0.8125rem; color: var(--muted); }
+.so .side li a { display: block; padding: 0.3rem 1.25rem; color: var(--ink); text-decoration: none; border-left: 3px solid transparent; }
+.so .side li a:hover { background: var(--row); }
+.so .side li a[aria-current] { border-left-color: var(--accent); background: var(--row); font-weight: 600; }
+
+/* Page */
+.so main { padding: 2rem clamp(1rem, 3vw, 2.5rem) 4rem; min-width: 0; max-width: 84rem; }
+.so .head { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: space-between; align-items: flex-end; margin-bottom: 1.75rem; }
+.so .head p { color: var(--muted); margin-top: 0.25rem; overflow-wrap: anywhere; }
+.so section { margin-top: 2.25rem; }
+.so section > h2 { margin-bottom: 0.625rem; }
+.so .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 0 2.5rem; }
+.so .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.so .actions form, .so td form { display: inline; margin: 0; }
+.so .notice { padding: 0.625rem 0.875rem; margin-bottom: 1.5rem; border-left: 3px solid var(--good); background: var(--row); }
+.so .notice.alert { border-left-color: var(--bad); }
+
+/* Figures */
+.so .stats { display: flex; flex-wrap: wrap; border-block: 1px solid var(--line); }
+.so .stats > div { flex: 1 1 8rem; padding: 0.875rem 1.25rem 0.875rem 0; }
+.so .stats dt { font-size: 0.8125rem; color: var(--muted); }
+.so .stats dd { font-size: 1.5rem; line-height: 1.25; font-weight: 600; }
+.so .stats a { color: inherit; text-decoration-color: var(--line); }
+.so .chart svg { display: block; width: 100%; height: 6.5rem; }
+.so .chart line { stroke: var(--line); vector-effect: non-scaling-stroke; }
+.so .chart rect.bar { fill: var(--accent); }
+.so .chart.failures rect.bar { fill: var(--bad); }
+.so .chart rect.hit { fill: transparent; }
+.so .chart g:hover rect.hit { fill: var(--row); }
+.so .chart figcaption { display: flex; justify-content: space-between; font-size: 0.8125rem; color: var(--muted); }
+.so figure { margin: 0; }
+.so meter { width: 8rem; vertical-align: middle; }
+
+/* Tables */
+.so .scroll { overflow-x: auto; }
+.so table { width: 100%; border-collapse: collapse; }
+.so th { text-align: left; font-weight: 600; font-size: 0.8125rem; color: var(--muted); padding: 0.5rem 1rem 0.5rem 0; border-bottom: 1px solid var(--ink); white-space: nowrap; }
+.so th.num { text-align: right; }
+.so th[data-sort] button { all: unset; cursor: pointer; }
+.so th[data-sort] button:focus-visible { outline: 2px solid var(--accent); }
+.so th[aria-sort="ascending"] button::after { content: " \2191"; }
+.so th[aria-sort="descending"] button::after { content: " \2193"; }
+.so td { padding: 0.5rem 1rem 0.5rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.so tbody tr:hover { background: var(--row); }
+.so td.wide { max-width: 26rem; overflow-wrap: anywhere; }
+.so td.nowrap { white-space: nowrap; }
+.so .empty { padding: 1.5rem 0; color: var(--muted); border-top: 1px solid var(--line); }
+.so .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.375rem 1.5rem; }
+.so .facts dt { color: var(--muted); }
+.so .facts dd { overflow-wrap: anywhere; }
+.so pre { padding: 0.875rem; max-height: 24rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--row); }
+
+/* State: always a mark and a word, never color alone */
+.so .state { white-space: nowrap; font-size: 0.875rem; }
+.so .state::before { content: ""; display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.45rem; border: 1.5px solid var(--muted); }
+.so .state.active::before { background: var(--accent); border-color: var(--accent); }
+.so .state.good::before { background: var(--good); border-color: var(--good); }
+.so .state.warn::before { background: var(--warn); border-color: var(--warn); }
+.so .state.bad { color: var(--bad); font-weight: 600; }
+.so .state.bad::before { background: var(--bad); border-color: var(--bad); }
+
+/* Controls */
+.so input, .so select { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--muted); border-radius: 2px; padding: 0.35rem 0.5rem; max-width: 100%; }
+.so label { display: grid; gap: 0.2rem; font-size: 0.8125rem; color: var(--muted); }
+.so label input, .so label select { font-size: 0.9375rem; color: var(--ink); }
+.so .filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; margin-bottom: 1.25rem; }
+.so .button { font: inherit; font-size: 0.875rem; font-weight: 550; cursor: pointer; padding: 0.35rem 0.75rem; border-radius: 2px; border: 1px solid var(--muted); background: var(--panel); color: var(--ink); text-decoration: none; }
+.so .button:hover { border-color: var(--ink); }
+.so .button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.so .button.danger { color: var(--bad); border-color: var(--bad); }
+.so .window { display: flex; gap: 0.875rem; }
+.so .window a { color: var(--muted); text-decoration: none; }
+.so .window a[aria-current] { color: var(--ink); font-weight: 600; border-bottom: 2px solid var(--accent); }
+.so .pages { display: flex; flex-wrap: wrap; gap: 0.875rem; align-items: baseline; padding-top: 1rem; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 48rem) {
+  .so { display: block; }
+  .so .side { border-right: 0; border-bottom: 1px solid var(--line); padding: 0.75rem 0; }
+  .so .brand { padding-bottom: 0.5rem; }
+  .so .side ul { display: flex; overflow-x: auto; margin: 0; }
+  .so .side li.group { display: none; }
+  .so .side li a { white-space: nowrap; padding: 0.3rem 0.75rem; border-left: 0; }
+}

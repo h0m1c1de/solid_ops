@@ -26,12 +26,14 @@ Metrics/BlockLength:
     - "lib/tasks/**/*"
     - "config/routes.rb"
     - "*.gemspec"
+    - "lib/solid_ops/sidekiq_compat.rb"
 
 Metrics/ModuleLength:
   Exclude:
     - "lib/solid_ops/subscribers.rb"
 
 Metrics/ClassLength:
+  Max: 150
   Exclude:
     - "lib/solid_ops/subscribers.rb"
     - "lib/generators/**/*"
@@ -39,6 +41,7 @@ Metrics/ClassLength:
 Metrics/MethodLength:
   Max: 25
   Exclude:
+    - "db/migrate/**/*"
     - "lib/solid_ops/subscribers.rb"
     - "lib/generators/**/*"
     - "lib/solid_ops/middleware.rb"

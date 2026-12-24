@@ -40,6 +40,23 @@ module SolidOps
       end
     end
 
+    # Event counts per time slot, oldest first, with empty slots filled in.
+    def self.timeline(from:, step:)
+      counts = where(occurred_at: from..).group(Arel.sql(slot_sql(step.to_i))).count.transform_keys(&:to_i)
+
+      ((from.to_i / step.to_i)..(Time.current.to_i / step.to_i)).map { |slot| [Time.zone.at(slot * step.to_i), counts.fetch(slot, 0)] }
+    end
+
+    def self.slot_sql(seconds)
+      column = "#{quoted_table_name}.occurred_at"
+
+      case connection.adapter_name
+      when /postg/i then "FLOOR(EXTRACT(EPOCH FROM #{column}) / #{seconds})"
+      when /mysql|trilogy/i then "TIMESTAMPDIFF(SECOND, '1970-01-01', #{column}) DIV #{seconds}"
+      else "CAST(strftime('%s', #{column}) AS INTEGER) / #{seconds}"
+      end
+    end
+
     def self.purge!(before:)
       older_than(before).delete_all
     end

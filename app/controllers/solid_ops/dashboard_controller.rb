@@ -2,17 +2,24 @@
 
 module SolidOps
   class DashboardController < ApplicationController
+    # Window name => [length, length of one chart slot].
+    WINDOWS = {
+      "5m" => [5.minutes, 10.seconds], "15m" => [15.minutes, 30.seconds], "30m" => [30.minutes, 1.minute],
+      "1h" => [1.hour, 2.minutes], "6h" => [6.hours, 10.minutes], "24h" => [24.hours, 30.minutes], "7d" => [7.days, 6.hours]
+    }.freeze
+
     def index
       @window = time_window
-      base = SolidOps::Event.where("occurred_at >= ?", @window)
+      base = SolidOps::Event.since(@window)
 
-      @total_events = base.count
       @stats = base.group(:event_type)
                    .select("event_type, COUNT(*) as event_count, AVG(duration_ms) as avg_duration, MAX(duration_ms) as max_duration")
                    .index_by(&:event_type)
 
-      @recent_events = base.recent.limit(10)
-      @unique_correlations = base.where.not(correlation_id: nil).distinct.count(:correlation_id)
+      performs = base.where(event_type: "job.perform")
+      @runs = performs.timeline(from: @window, step: chart_step)
+      @failures = performs.failed_performs.timeline(from: @window, step: chart_step)
+      load_backlog if solid_queue_available?
     end
 
     def jobs
@@ -69,12 +76,31 @@ module SolidOps
 
     private
 
-    def time_window
-      windows = {
-        "5m" => 5.minutes.ago, "15m" => 15.minutes.ago, "30m" => 30.minutes.ago,
-        "1h" => 1.hour.ago, "6h" => 6.hours.ago, "24h" => 24.hours.ago, "7d" => 7.days.ago
+    def load_backlog
+      health = HealthCheck.new
+      @health_failures = health.failures
+      return if @health_failures.include?("database")
+
+      @latency = health.latency
+      @backlog = {
+        "ready" => SolidQueue::ReadyExecution.count,
+        "claimed" => SolidQueue::ClaimedExecution.count,
+        "scheduled" => SolidQueue::ScheduledExecution.count,
+        "blocked" => SolidQueue::BlockedExecution.count,
+        "failed" => SolidQueue::FailedExecution.count
       }
-      windows[params[:window]] || 1.hour.ago
+    end
+
+    def time_window
+      selected_window.first.ago
+    end
+
+    def chart_step
+      selected_window.last
+    end
+
+    def selected_window
+      WINDOWS.fetch(params[:window].to_s, WINDOWS["1h"])
     end
   end
 end

@@ -2,34 +2,40 @@
 
 module SolidOps
   module ApplicationHelper
-    def event_pill_class(event_type)
-      base = "inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ring-1 ring-inset"
-      case event_type.to_s
-      when /^cable\./  then "#{base} bg-purple-50 text-purple-700 ring-purple-600/20"
-      when /^job\./    then "#{base} bg-blue-50 text-blue-700 ring-blue-700/10"
-      when /^cache\./  then "#{base} bg-emerald-50 text-emerald-700 ring-emerald-600/20"
-      else "#{base} bg-gray-50 text-gray-600 ring-gray-500/10"
+    def asset_url_for(name)
+      solid_ops.asset_path(name, v: SolidOps::AssetsController.version)
+    end
+
+    def page_title(title, subtitle = nil, &actions)
+      content_for(:title, title)
+      tag.header(class: "head") do
+        concat tag.div(tag.h1(title) + (subtitle ? tag.p(subtitle) : ""))
+        concat tag.div(capture(&actions), class: "actions") if actions
       end
     end
 
-    def status_pill(status)
-      base = "inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ring-1 ring-inset"
-      colors = {
-        "ready" => "bg-yellow-50 text-yellow-800 ring-yellow-600/20",
-        "claimed" => "bg-blue-50 text-blue-700 ring-blue-700/10",
-        "failed" => "bg-red-50 text-red-700 ring-red-600/10",
-        "blocked" => "bg-orange-50 text-orange-700 ring-orange-600/20",
-        "scheduled" => "bg-indigo-50 text-indigo-700 ring-indigo-700/10",
-        "finished" => "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-        "paused" => "bg-gray-50 text-gray-600 ring-gray-500/10"
-      }
-      "#{base} #{colors.fetch(status.to_s, "bg-gray-50 text-gray-600 ring-gray-500/10")}"
+    def stat(label, value, href: nil, tone: nil)
+      tag.div(tag.dt(label) + tag.dd(href ? link_to(value, href) : value, class: tone))
+    end
+
+    # Other options, such as method and params, go to button_to.
+    def action_button(label, path, confirm: nil, tone: nil, **)
+      button_to(label, path, class: ["button", tone], form: { data: { confirm: confirm }.compact }, **)
+    end
+
+    def pretty_json(value)
+      value = JSON.parse(value) if value.is_a?(String)
+      JSON.pretty_generate(value)
+    rescue JSON::ParserError, JSON::GeneratorError
+      value.to_s
     end
 
     def format_duration(ms)
       return "—" unless ms
 
-      if ms < 1
+      if ms.zero?
+        "0ms"
+      elsif ms < 1
         format("%.3fms", ms)
       elsif ms < 1000
         format("%.1fms", ms)

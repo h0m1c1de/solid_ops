@@ -216,4 +216,16 @@ RSpec.describe SolidOps::Event, type: :model do
       expect(job_stat.avg_duration).to eq(15.0)
     end
   end
+
+  describe ".timeline" do
+    it "counts events per slot and fills the empty ones" do
+      travel_to(Time.utc(2030, 1, 1, 12, 5, 30)) do
+        [0, 10, 130].each { |ago| described_class.create!(event_type: "job.perform", name: "A", occurred_at: ago.seconds.ago) }
+
+        expect(described_class.timeline(from: 3.minutes.ago, step: 1.minute)).to eq(
+          [2, 3, 4, 5].zip([0, 1, 0, 2]).map { |minute, count| [Time.utc(2030, 1, 1, 12, minute), count] }
+        )
+      end
+    end
+  end
 end

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 namespace :solid_ops do
-  desc "Purge events older than the configured retention period"
+  desc "Purge events, failures and statuses older than the configured retention period"
   task purge: :environment do
     retention = SolidOps.configuration.retention_period
     unless retention
@@ -9,9 +9,21 @@ namespace :solid_ops do
       next
     end
 
-    cutoff = retention.ago
-    deleted = SolidOps::Event.purge!(before: cutoff)
-    puts "SolidOps: Purged #{deleted} events older than #{cutoff}"
+    SolidOps::PurgeJob.perform_now
+    puts "SolidOps: Purged rows older than #{retention.inspect}"
+  end
+
+  desc "List what a move from Sidekiq to Solid Queue has to change"
+  task sidekiq_scan: :environment do
+    puts SolidOps::SidekiqScan.new(Rails.root).report
+  end
+
+  desc "Exit with an error when no worker is alive or jobs wait too long"
+  task health: :environment do
+    check = SolidOps::HealthCheck.new
+    abort "SolidOps: failing (#{check.failures.join(", ")})" unless check.healthy?
+
+    puts "SolidOps: ok"
   end
 
   desc "Show event count and storage stats"

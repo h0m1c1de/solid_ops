@@ -5,7 +5,9 @@ module SolidOps
     attr_accessor :enabled, :max_payload_bytes, :redactor,
                   :retention_period, :sample_rate,
                   :tenant_resolver, :actor_resolver,
-                  :auth_check
+                  :auth_check, :allow_unauthenticated,
+                  :async_recording, :flush_interval,
+                  :health_max_latency
 
     def initialize
       @enabled = true
@@ -16,6 +18,15 @@ module SolidOps
       @tenant_resolver = nil           # ->(request) { request.subdomain }
       @actor_resolver = nil            # ->(request) { request.env["warden"]&.user&.id }
       @auth_check = nil                # ->(controller) { controller.current_user&.admin? }
+      @allow_unauthenticated = false   # true when the route itself is protected
+      @async_recording = !Rails.env.test?
+      @flush_interval = 2              # Seconds between background writes
+      @health_max_latency = nil        # Oldest ready job allowed by the health probe
+    end
+
+    # Without an auth_check the dashboard is closed, except in development and test.
+    def open_access?
+      allow_unauthenticated || (auth_check.nil? && Rails.env.local?)
     end
 
     def sample?

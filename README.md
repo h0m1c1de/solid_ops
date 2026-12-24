@@ -2,7 +2,7 @@
 
 Rails-native observability and control plane for the **Solid Trifecta** — [Solid Queue](https://github.com/rails/solid_queue), [Solid Cache](https://github.com/rails/solid_cache), and [Solid Cable](https://github.com/rails/solid_cable).
 
-A mountable Rails engine that gives you a real-time dashboard and management UI with zero JavaScript dependencies.
+A mountable Rails engine: a dashboard for your jobs, cache and broadcasts, and the job features that people miss when they move from Sidekiq. No Redis, no asset pipeline and no JavaScript packages.
 
 ![Ruby](https://img.shields.io/badge/ruby-%3E%3D%203.2-red) ![Rails](https://img.shields.io/badge/rails-%3E%3D%207.1-red) ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -39,11 +39,18 @@ The dashboard works immediately — enqueue a job, write to cache, or broadcast 
 - Configurable sampling, redaction, and retention
 
 **Queue Management** (Solid Queue):
-- Queue overview with pause/resume controls
-- Job inspection, retry, and discard
-- Failed jobs dashboard with bulk retry/discard
-- Process monitoring (workers & supervisors)
-- Recurring task browser
+- Job browser with filters by state, queue, class, error, age and text, plus bulk retry and discard of the filtered set
+- Error groups: failures with the same cause on one row, retried or discarded together
+- Failure history: every failed attempt stays visible after a retry succeeds
+- Batches with live progress (Solid Queue 1.7 or later)
+- Recurring tasks: last and next run, run now, and add or remove tasks at runtime (Solid Queue 1.4 or later)
+- Queues with pause and resume, processes with heartbeats
+- Health probe for load balancers and orchestrators
+
+**Job Features**:
+- [Unique jobs](#unique-jobs)
+- [Status and progress](#status-and-progress)
+- [Sidekiq migration kit](#moving-from-sidekiq)
 
 **Cache Management** (Solid Cache):
 - Browse and search cache entries
@@ -173,6 +180,77 @@ Then create and prepare all databases:
 bin/rails db:prepare
 ```
 
+### Upgrading from 0.2
+
+```bash
+bin/rails solid_ops:install:migrations
+bin/rails db:migrate
+```
+
+The dashboard now answers 401 outside development and test until you set `auth_check`, or `allow_unauthenticated` if the route itself is protected.
+
+## Job Features
+
+### Unique jobs
+
+Keeps at most one pending job per key. The key is free again as soon as the job starts, so work that arrives while it runs is not lost.
+
+```ruby
+class SyncAccountJob < ApplicationJob
+  include SolidOps::Unique
+  unique_for 30.minutes, key: ->(account, **) { account.id }
+
+  def perform(account, full: false)
+  end
+end
+```
+
+A duplicate `perform_later` returns `false`. The time limit frees the key if a job is deleted before it runs, so make it longer than the job can wait in its queue. `perform_all_later` skips Active Job callbacks, so it skips this check too.
+
+### Status and progress
+
+```ruby
+class ImportJob < ApplicationJob
+  include SolidOps::Trackable
+
+  def perform(rows)
+    rows.each.with_index(1) { |row, i| progress.at(i, total: rows.size, message: row.name) }
+  end
+end
+
+status = SolidOps.status(job.job_id)
+status.state   # queued, working, completed or failed
+status.percent # 0 to 100, or nil without a total
+```
+
+Each `progress.at` is one database write, so report every hundred rows rather than every row in a tight loop.
+
+### Moving from Sidekiq
+
+List what has to change, with file, line and replacement:
+
+```bash
+bin/rails solid_ops:sidekiq_scan
+```
+
+`SolidOps::SidekiqCompat` adds `perform_async`, `perform_in`, `perform_at`, `perform_bulk`, `perform_inline`, `jid` and the `queue` and `retry` options of `sidekiq_options`, so call sites can stay as they are:
+
+```ruby
+class ReportJob < ApplicationJob
+  include SolidOps::SidekiqCompat
+  sidekiq_options queue: "reports", retry: 5
+
+  def perform(id)
+  end
+end
+```
+
+It raises on options that it cannot honor instead of ignoring them. Jobs already in Redis stay there: run both systems until the Sidekiq queues and retries are empty.
+
+## Health probe
+
+`GET /solid_ops/health` answers 200 when a worker and a dispatcher are alive, and 503 with the names of the failed checks when not. It does not use `auth_check`. Set `health_max_latency` to fail also when the oldest ready job has waited too long. Use it for alerts and for readiness of the job system. Do not use it as the liveness check of your web servers, because a stopped worker would then restart them. `bin/rails solid_ops:health` does the same check on the command line.
+
 ## Configuration
 
 All options are documented in the generated initializer (`config/initializers/solid_ops.rb`):
@@ -200,18 +278,20 @@ SolidOps.configure do |config|
   # Track which user triggered each event
   config.actor_resolver = ->(request) { request.env["warden"]&.user&.id }
 
-  # Restrict access to the dashboard (nil = open to all)
+  # Restrict access to the dashboard. Required outside development and test
   config.auth_check = ->(controller) { controller.current_user&.admin? }
+
+  # Seconds between background writes of captured events
+  config.flush_interval = 2
+
+  # Fail the health probe when the oldest ready job has waited longer
+  config.health_max_latency = 5.minutes
 end
 ```
 
 ### Authentication
 
-**Important:** If no `auth_check` is configured, SolidOps logs a prominent warning at boot:
-
-```
-[SolidOps] WARNING: No auth_check configured — the dashboard is publicly accessible.
-```
+Without an `auth_check` the dashboard is open in development and test, and answers 401 everywhere else. If the route itself is protected, for example inside Devise's `authenticate` block, set `config.allow_unauthenticated = true`.
 
 Use `auth_check` to restrict access:
 
@@ -243,12 +323,13 @@ solid_ops_purge:
 
 ## Production Notes
 
-- **Authentication** — configure `auth_check` in your initializer. Without it the dashboard is open to anyone who can reach the mount path. A boot-time warning is logged if unconfigured.
+- **Authentication**: closed outside development and test until you set `auth_check`.
 - **Running jobs** — the Running Jobs page uses `COUNT(*)` for the total and caps the displayed list at 500 rows to avoid loading thousands of records into memory.
 - **Bulk operations** — `Retry All` processes failed jobs in batches of 100. `Clear All` (cache) deletes in batches of 1,000. Neither locks the table for the full duration.
 - **Availability checks** — `solid_queue_available?`, `solid_cache_available?`, and `solid_cable_available?` are memoized per-process (one schema query at boot, not per request).
-- **Event recording** — all `record_event!` calls are wrapped in `rescue` and will never crash your application. A warning is logged on failure.
-- **CSS isolation** — all styles are scoped to `.solid-ops` via Tailwind's `important` selector strategy with Preflight disabled. No global CSS leaks into your host app.
+- **Event recording**: events are buffered in memory and written in bulk by a background thread on its own connection, every `flush_interval` seconds. Requests do not wait for it, and a failure is logged rather than raised. Events still in memory are lost if the process is killed.
+- **Large tables**: list pages stop counting at 10,000 rows. Text search in the job browser scans the jobs table, so combine it with a state or a queue when you keep millions of finished jobs.
+- **Assets**: the engine serves its own CSS and JavaScript, so it works with Propshaft, Sprockets or neither. Both are same origin files, so a strict content security policy allows them.
 
 ## Requirements
 
@@ -270,10 +351,14 @@ The engine mounts at `/solid_ops` by default. Available pages:
 | `/solid_ops/dashboard/cable` | Cable broadcast analytics |
 | `/solid_ops/events` | Event explorer with filtering |
 | `/solid_ops/queues` | Queue management (pause/resume) |
+| `/solid_ops/jobs` | Job browser with filters and bulk actions |
+| `/solid_ops/jobs/errors` | Failed jobs grouped by cause |
+| `/solid_ops/batches` | Batches and their progress |
+| `/solid_ops/health` | Health probe (JSON) |
 | `/solid_ops/jobs/running` | Currently executing jobs |
 | `/solid_ops/jobs/failed` | Failed jobs (retry/discard) |
 | `/solid_ops/processes` | Active workers & supervisors |
-| `/solid_ops/recurring-tasks` | Recurring task browser |
+| `/solid_ops/recurring-tasks` | Recurring tasks: run, add, remove |
 | `/solid_ops/cache` | Cache entry browser |
 | `/solid_ops/channels` | Cable channel browser |
 
@@ -285,19 +370,6 @@ cd solid_ops
 bin/setup
 rake spec
 ```
-
-### Rebuilding CSS
-
-The dashboard UI is styled with Tailwind CSS, compiled at release time into a single static stylesheet. The gem ships pre-built CSS — **no Node.js, Tailwind, or build step is needed at deploy time**.
-
-If you modify any view templates, rebuild the CSS before committing:
-
-```bash
-npm install          # first time only
-./bin/build_css      # compiles app/assets/stylesheets/solid_ops/application.css
-```
-
-Requires Node.js (for `npx tailwindcss@3`). The compiled CSS is checked into git so consumers of the gem never need Node.
 
 ## Contributing
 

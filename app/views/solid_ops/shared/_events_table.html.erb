@@ -1,0 +1,18 @@
+<% if events.any? %>
+  <div class="scroll"><table>
+    <thead><tr><th>Time</th><th>Type</th><th>Name</th><th class="num">Duration</th><th>Trace</th></tr></thead>
+    <tbody>
+      <% events.each do |event| %>
+        <tr<%= ' aria-current="true"'.html_safe if local_assigns[:current] == event.id %>>
+          <td class="nowrap mono"><%= link_to format_datetime(event.occurred_at), solid_ops.event_path(event.id) %></td>
+          <td class="nowrap"><%= event.event_type %></td>
+          <td class="wide mono"><%= event.name.truncate(120) %></td>
+          <td class="num"><%= format_duration(event.duration_ms) %></td>
+          <td class="mono"><%= link_to event.correlation_id.first(8), solid_ops.events_path(correlation_id: event.correlation_id) if event.correlation_id %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table></div>
+<% else %>
+  <p class="empty">No events in this view.</p>
+<% end %>
