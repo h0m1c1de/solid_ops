@@ -4,6 +4,8 @@ module SolidOps
   class Event < ActiveRecord::Base
     self.table_name = "solid_ops_events"
 
+    attribute :metadata, default: -> { {} }
+
     scope :recent, -> { order(occurred_at: :desc) }
     scope :chronological, -> { order(occurred_at: :asc) }
     scope :for_type, ->(t) { t.present? ? where(event_type: t) : all }
@@ -20,6 +22,23 @@ module SolidOps
     scope :cable_events, -> { where("event_type LIKE ?", "cable.%") }
     scope :job_events, -> { where("event_type LIKE ?", "job.%") }
     scope :cache_events, -> { where("event_type LIKE ?", "cache.%") }
+
+    # Metadata scopes
+    scope :cache_hits, -> { where(event_type: "cache.read").where("#{metadata_text_sql("hit")} IN ('true', '1')") }
+    scope :failed_performs, -> { where(event_type: "job.perform").where("#{metadata_text_sql("exception")} IS NOT NULL") }
+
+    # SQL that reads a top level metadata key as text, with JSON null as SQL NULL.
+    # Booleans come back as 'true' on PostgreSQL and MySQL, and as '1' on SQLite.
+    # The key is interpolated, so only pass literals.
+    def self.metadata_text_sql(key)
+      column = "#{quoted_table_name}.metadata"
+
+      case connection.adapter_name
+      when /postg/i then "#{column}->>'#{key}'"
+      when /mysql|trilogy/i then "NULLIF(JSON_UNQUOTE(JSON_EXTRACT(#{column}, '$.#{key}')), 'null')"
+      else "CAST(json_extract(#{column}, '$.#{key}') AS TEXT)"
+      end
+    end
 
     def self.purge!(before:)
       older_than(before).delete_all

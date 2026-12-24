@@ -25,7 +25,7 @@ module SolidOps
       @perform_count = @performed.count
       @avg_perform_ms = @performed.average(:duration_ms)
       @max_perform_ms = @performed.maximum(:duration_ms)
-      @error_count = @performed.where("metadata LIKE ?", '%"exception"%').where.not("metadata LIKE ?", '%"exception":null%').count
+      @error_count = @performed.failed_performs.count
       @top_jobs = base.where(event_type: "job.perform")
                       .group(:name)
                       .select("name, COUNT(*) as event_count, AVG(duration_ms) as avg_duration")
@@ -44,7 +44,7 @@ module SolidOps
       @read_count = @reads.count
       @write_count = @writes.count
       @delete_count = @deletes.count
-      @hit_count = @reads.where("metadata LIKE ?", '%"hit":true%').count
+      @hit_count = @reads.cache_hits.count
       @miss_count = @read_count - @hit_count
       @hit_rate = @read_count.positive? ? (@hit_count.to_f / @read_count * 100).round(1) : nil
       @top_keys = base.group(:name)

@@ -20,8 +20,11 @@ RSpec.describe SolidOps::Subscribers do
       expect { described_class.install! }.not_to raise_error
     end
 
-    it "does not raise when called multiple times" do
-      expect { described_class.install! }.not_to raise_error
+    it "subscribes only once when called multiple times" do
+      2.times { described_class.install! }
+
+      expect { ActiveSupport::Notifications.instrument("broadcast.action_cable", broadcasting: "room") }
+        .to change(SolidOps::Event, :count).by(1)
     end
   end
 
@@ -118,6 +121,54 @@ RSpec.describe SolidOps::Subscribers do
 
       event = SolidOps::Event.last
       expect(event.correlation_id).to match(/\A[0-9a-f-]{36}\z/)
+    end
+  end
+
+  describe "enqueue notifications" do
+    let(:job_class) do
+      stub_const("ReportJob", Class.new(ActiveJob::Base) { def perform(*); end })
+    end
+    let(:enqueued) { SolidOps::Event.for_type("job.enqueue").chronological }
+
+    it "records an immediate enqueue" do
+      job_class.perform_later(1)
+
+      expect(enqueued.map(&:name)).to eq(["ReportJob"])
+      expect(enqueued.first.metadata).to include("queue" => "default", "scheduled_at" => nil)
+    end
+
+    it "records a delayed enqueue with its scheduled time" do
+      run_at = Time.utc(2030, 1, 1, 12)
+      job_class.set(wait_until: run_at).perform_later(1)
+
+      expect(enqueued.map(&:name)).to eq(["ReportJob"])
+      expect(enqueued.first.metadata).to include("scheduled_at" => "2030-01-01T12:00:00.000Z")
+    end
+
+    it "records every job of perform_all_later with one insert" do
+      inserts = 0
+      counter = ->(*, payload) { inserts += 1 if payload[:sql].match?(/\AINSERT INTO .solid_ops_events/) }
+
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+        ActiveJob.perform_all_later(Array.new(3) { |i| job_class.new(i) })
+      end
+
+      expect(enqueued.map { |event| event.metadata["arguments"] }).to contain_exactly([0], [1], [2])
+      expect(inserts).to eq(1)
+    end
+
+    it "skips perform_all_later when nothing is sampled" do
+      SolidOps.configure { |c| c.sample_rate = 0.0 }
+
+      expect { ActiveJob.perform_all_later([job_class.new(1)]) }.not_to change(SolidOps::Event, :count)
+    end
+  end
+
+  describe "long names" do
+    it "shortens names to what a MySQL string column holds" do
+      described_class.send(:record_event!, event_type: "cache.read", name: "k" * 400, duration_ms: 1, metadata: {})
+
+      expect(SolidOps::Event.last.name.length).to eq(255)
     end
   end
 

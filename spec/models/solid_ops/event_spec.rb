@@ -163,6 +163,33 @@ RSpec.describe SolidOps::Event, type: :model do
     end
   end
 
+  describe "metadata" do
+    it "defaults to an empty hash without a database default" do
+      event = described_class.create!(event_type: "a", name: "a", occurred_at: Time.current)
+      expect(event.reload.metadata).to eq({})
+    end
+  end
+
+  describe ".cache_hits" do
+    it "returns only reads that hit" do
+      hit = described_class.create!(event_type: "cache.read", name: "a", occurred_at: Time.current, metadata: { hit: true })
+      described_class.create!(event_type: "cache.read", name: "b", occurred_at: Time.current, metadata: { hit: false })
+      described_class.create!(event_type: "cache.read", name: "c", occurred_at: Time.current, metadata: { truncated: true })
+
+      expect(described_class.cache_hits).to contain_exactly(hit)
+    end
+  end
+
+  describe ".failed_performs" do
+    it "returns only performs with an exception" do
+      failed = described_class.create!(event_type: "job.perform", name: "a", occurred_at: Time.current, metadata: { exception: "RuntimeError" })
+      described_class.create!(event_type: "job.perform", name: "b", occurred_at: Time.current, metadata: { exception: nil })
+      described_class.create!(event_type: "job.perform", name: "c", occurred_at: Time.current, metadata: {})
+
+      expect(described_class.failed_performs).to contain_exactly(failed)
+    end
+  end
+
   describe ".purge!" do
     it "deletes events before the given time" do
       described_class.create!(event_type: "a", name: "old", occurred_at: 10.days.ago, metadata: {})

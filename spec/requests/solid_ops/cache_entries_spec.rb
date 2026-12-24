@@ -11,12 +11,8 @@ RSpec.describe "SolidOps::CacheEntriesController", type: :request do
   end
 
   let!(:entry) do
-    SolidCache::Entry.create!(
-      key: "views/products/index",
-      value: "cached-html-content",
-      byte_size: 256,
-      created_at: Time.current
-    )
+    SolidCache::Entry.write("views/products/index", "cached-html-content")
+    SolidCache::Entry.last
   end
 
   describe "GET /solid_ops/cache" do
@@ -28,7 +24,7 @@ RSpec.describe "SolidOps::CacheEntriesController", type: :request do
 
     context "with multiple entries" do
       it "renders all entries for client-side filtering" do
-        SolidCache::Entry.create!(key: "views/users/show", value: "data", byte_size: 100, created_at: Time.current)
+        SolidCache::Entry.write("views/users/show", "data")
         get "/solid_ops/cache"
         expect(response).to have_http_status(:ok)
         expect(response.body).to include("products")
@@ -57,7 +53,7 @@ RSpec.describe "SolidOps::CacheEntriesController", type: :request do
 
   describe "POST /solid_ops/cache/clear_all" do
     it "clears all cache entries in batches and redirects" do
-      3.times { |i| SolidCache::Entry.create!(key: "key_#{i}", value: "v", byte_size: 10, created_at: Time.current) }
+      3.times { |i| SolidCache::Entry.write("key_#{i}", "v") }
       post "/solid_ops/cache/clear_all"
       expect(response).to redirect_to("/solid_ops/cache")
       expect(flash[:notice]).to match(/cache entries cleared/)

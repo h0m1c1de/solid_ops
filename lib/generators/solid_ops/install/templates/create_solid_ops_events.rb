@@ -14,7 +14,9 @@ class CreateSolidOpsEvents < ActiveRecord::Migration[7.1]
       t.float :duration_ms
       t.datetime :occurred_at, null: false
 
-      t.json :metadata, null: false, default: {}
+      # No database default: MySQL rejects literal defaults on JSON columns.
+      # SolidOps::Event supplies the empty hash instead.
+      t.json :metadata, null: false
 
       t.timestamps
     end

@@ -10,13 +10,12 @@ RSpec.describe "SolidOps::ChannelsController", type: :request do
     end
   end
 
-  let!(:message) do
-    SolidCable::Message.create!(
-      channel: "ChatChannel",
-      payload: '{"action":"speak","message":"hello"}',
-      created_at: Time.current
-    )
+  def broadcast(channel, payload)
+    SolidCable::Message.broadcast(channel, payload)
+    SolidCable::Message.last
   end
+
+  let!(:message) { broadcast("ChatChannel", '{"action":"speak","message":"hello"}') }
 
   describe "GET /solid_ops/channels" do
     it "lists channels grouped by name" do
@@ -36,7 +35,7 @@ RSpec.describe "SolidOps::ChannelsController", type: :request do
 
   describe "POST /solid_ops/channels/trim" do
     it "trims old messages and redirects" do
-      old_msg = SolidCable::Message.create!(channel: "OldChan", payload: "old", created_at: 2.hours.ago)
+      old_msg = broadcast("OldChan", "old").tap { |msg| msg.update_columns(created_at: 2.hours.ago) }
       post "/solid_ops/channels/trim"
       expect(response).to redirect_to("/solid_ops/channels")
       expect(flash[:notice]).to match(/old messages trimmed/)
