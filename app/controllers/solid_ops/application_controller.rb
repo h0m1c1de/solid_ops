@@ -3,7 +3,7 @@
 module SolidOps
   class ApplicationController < ActionController::Base
     layout "solid_ops/application"
-    helper SolidOps::ApplicationHelper, SolidOps::JobsHelper, SolidOps::CacheHelper
+    helper SolidOps::ApplicationHelper, SolidOps::ActionsHelper, SolidOps::JobsHelper, SolidOps::CacheHelper
     helper_method :solid_queue_available?, :solid_cache_available?, :solid_cable_available?,
                   :component_diagnostics, :batches_available?, :dynamic_tasks_available?
 
@@ -29,7 +29,8 @@ module SolidOps
     end
 
     def authorize_change!
-      return if SolidOps.extensions.authorized?(self)
+      action = Extensions::Action.new(controller: controller_path, name: action_name, params: params.to_unsafe_h)
+      return if SolidOps.extensions.permitted?(self, action) && SolidOps.extensions.authorized?(self)
 
       render plain: "You are not allowed to make this change.", status: :forbidden
     end

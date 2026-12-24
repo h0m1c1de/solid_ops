@@ -157,6 +157,18 @@ RSpec.describe SolidOps::Subscribers do
       expect(inserts).to eq(1)
     end
 
+    it "never records the arguments of a job with log_arguments = false" do
+      job_class.log_arguments = false
+      job_class.perform_later("123-45-6789")
+      ActiveJob.perform_all_later(job_class.new("123-45-6789"))
+      job_class.perform_now("123-45-6789")
+
+      events = SolidOps::Event.where(name: "ReportJob")
+      expect(events.pluck(:event_type)).to include("job.enqueue", "job.perform_start", "job.perform")
+      expect(events.pluck(:metadata).to_json).not_to include("123-45")
+      expect(events.pluck(:metadata)).to all(include("job_id"))
+    end
+
     it "skips perform_all_later when nothing is sampled" do
       SolidOps.configure { |c| c.sample_rate = 0.0 }
 

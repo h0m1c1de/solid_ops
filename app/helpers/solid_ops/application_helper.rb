@@ -18,11 +18,6 @@ module SolidOps
       tag.div(tag.dt(label) + tag.dd(href ? link_to(value, href) : value, class: tone))
     end
 
-    # Other options, such as method and params, go to button_to.
-    def action_button(label, path, confirm: nil, tone: nil, **)
-      button_to(label, path, class: ["button", tone], form: { data: { confirm: confirm }.compact }, **)
-    end
-
     def pretty_json(value)
       value = JSON.parse(value) if value.is_a?(String)
       JSON.pretty_generate(value)

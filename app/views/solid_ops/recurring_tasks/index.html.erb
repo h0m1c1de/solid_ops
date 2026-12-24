@@ -19,7 +19,7 @@
     </tbody>
   </table></div>
 <% else %><p class="empty">No recurring tasks. Add them to config/recurring.yml, or below.</p><% end %>
-<% if dynamic_tasks_available? %>
+<% if dynamic_tasks_available? && permitted_change?(solid_ops.recurring_tasks_path) %>
   <section>
     <h2>Add a task</h2>
     <p class="muted">Runs only if <code>dynamic_tasks_enabled: true</code> is set for the scheduler in config/queue.yml.</p>

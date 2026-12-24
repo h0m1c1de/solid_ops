@@ -217,6 +217,22 @@ RSpec.describe SolidOps::Event, type: :model do
     end
   end
 
+  describe ".redact_arguments!" do
+    it "removes what was recorded for jobs that hide their arguments, and nothing else" do
+      stub_const("SecretJob", Class.new(ActiveJob::Base) { self.log_arguments = false })
+      stub_const("OpenJob", Class.new(ActiveJob::Base))
+      %w[SecretJob OpenJob GoneJob].each do |name|
+        described_class.create!(event_type: "job.perform", name: name, occurred_at: Time.current, metadata: { job_id: name, arguments: ["x"] })
+      end
+
+      expect(described_class.redact_arguments!).to eq(1)
+      expect(described_class.redact_arguments!).to eq(0)
+      expect(described_class.order(:id).pluck(:metadata)).to eq(
+        [{ "job_id" => "SecretJob" }, { "job_id" => "OpenJob", "arguments" => ["x"] }, { "job_id" => "GoneJob", "arguments" => ["x"] }]
+      )
+    end
+  end
+
   describe ".timeline" do
     it "counts events per slot and fills the empty ones" do
       travel_to(Time.utc(2030, 1, 1, 12, 5, 30)) do
