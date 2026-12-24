@@ -1,5 +1,13 @@
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-24
+
+The same code as 1.0.0.rc1. Everything new since 0.2.1 is listed under 1.0.0.rc1 below.
+
+### Changed
+
+- The README explains how to upgrade an app that 0.2 left with "table solid_ops_events already exists"
+
 ## [1.0.0.rc1] - 2026-12-24
 
 ### Breaking
