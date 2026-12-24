@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Changed
+
+- The README explains how to upgrade an app that 0.2 left with "table solid_ops_events already exists"
+
 ## [1.0.0.rc1] - 2026-12-24
 
 ### Breaking

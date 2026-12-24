@@ -185,7 +185,12 @@ bin/rails db:prepare
 ```bash
 bin/rails solid_ops:install:migrations
 bin/rails db:migrate
+bin/rails solid_ops:redact_arguments
 ```
+
+The last command removes arguments that 0.2 recorded for jobs with `log_arguments = false`.
+
+If migrating stops with "table solid_ops_events already exists", delete the old copy in `db/migrate` whose name ends in `create_solid_ops_events.solid_ops.rb`, then run the commands again. No events are lost.
 
 The dashboard now answers 401 outside development and test until you set `auth_check`, or `allow_unauthenticated` if the route itself is protected.
 
