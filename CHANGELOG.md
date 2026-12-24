@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [1.0.0.rc1] - 2026-12-24
+
 ### Breaking
 
 - Without an `auth_check` the dashboard answers 401 outside development and test. Set `auth_check`, or `allow_unauthenticated` if the route is protected
