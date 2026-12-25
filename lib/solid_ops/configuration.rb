@@ -7,7 +7,7 @@ module SolidOps
                   :tenant_resolver, :actor_resolver,
                   :auth_check, :allow_unauthenticated,
                   :async_recording, :flush_interval,
-                  :health_max_latency
+                  :health_max_latency, :current_attributes
 
     def initialize
       @enabled = true
@@ -22,6 +22,7 @@ module SolidOps
       @async_recording = !Rails.env.test?
       @flush_interval = 2              # Seconds between background writes
       @health_max_latency = nil        # Oldest ready job allowed by the health probe
+      @current_attributes = []         # Class names, such as "Current", whose values jobs keep
     end
 
     # Without an auth_check the dashboard is closed, except in development and test.

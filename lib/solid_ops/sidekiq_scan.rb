@@ -15,8 +15,10 @@ module SolidOps
       manual: "Needs a decision"
     }.freeze
 
+    JOB_CLASS = /include\s+(?:::)?Sidekiq::(?:Job|Worker)\b/
+
     RULES = [
-      Rule.new(level: :ready, pattern: /include\s+(?:::)?Sidekiq::(?:Job|Worker)\b/,
+      Rule.new(level: :ready, pattern: JOB_CLASS,
                advice: "Inherit from ApplicationJob and include SolidOps::SidekiqCompat"),
       Rule.new(level: :ready, pattern: /sidekiq_retries_exhausted|sidekiq_retry_in/,
                advice: "Works through SolidOps::SidekiqCompat"),
@@ -38,8 +40,8 @@ module SolidOps
                advice: "Include SolidOps::Trackable and call progress.at"),
       Rule.new(level: :change, pattern: /Sidekiq::(?:Cron|Scheduler|Periodic)|\.periodic\b/,
                advice: "Move schedules to config/recurring.yml"),
-      Rule.new(level: :manual, pattern: %r{Sidekiq::CurrentAttributes\b|sidekiq/middleware/current_attributes},
-               advice: "Solid Queue does not carry Current attributes; pass them as arguments, or serialize them in ApplicationJob"),
+      Rule.new(level: :change, pattern: %r{Sidekiq::CurrentAttributes\b|sidekiq/middleware/current_attributes},
+               advice: "Set config.current_attributes in config/initializers/solid_ops.rb"),
       Rule.new(level: :manual, pattern: /(?:client|server)_middleware|Sidekiq::(?:Client|Server)Middleware\b/,
                advice: "Rewrite as Active Job callbacks: around_perform for server, around_enqueue for client"),
       Rule.new(level: :manual, pattern: /death_handlers/,
@@ -85,11 +87,11 @@ module SolidOps
     end
 
     def findings
-      @findings ||= source_findings + config_findings
+      @findings ||= without_settled(source_findings + config_findings)
     end
 
     def report
-      return "No Sidekiq usage found." if findings.empty?
+      return "Nothing left to change for a move from Sidekiq." if findings.empty?
 
       sections = LEVELS.filter_map do |level, title|
         matches = findings.select { |finding| finding.level == level }
@@ -110,6 +112,11 @@ module SolidOps
     TEXT
 
     private
+
+    # Options need no attention once every class has moved to SidekiqCompat.
+    def without_settled(found)
+      found.any? { |finding| finding.source.match?(JOB_CLASS) } ? found : found.reject { |finding| finding.level == :ready }
+    end
 
     def source_findings
       FILES.flat_map { |glob| @root.glob(glob) }.select(&:file?).uniq.sort.flat_map { |path| scan(path) }
