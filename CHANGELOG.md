@@ -10,11 +10,13 @@ These come from moving a sample shop with 12 Sidekiq workers to Solid Queue.
 
 ### Added
 
+- `config.current_attributes` carries `Current` values, such as the tenant, into jobs and their retries
 - `SolidOps::SidekiqCompat` supports `sidekiq_retry_in`, `sidekiq_retries_exhausted`, `perform_sync`, `set(...)` followed by any `perform_` method, and the options `dead` and `backtrace`
 - `bin/rails solid_ops:sidekiq_scan` finds middleware classes, Current attributes, test helpers, process files and every other mention of Sidekiq
 
 ### Fixed
 
+- A retry keeps the correlation id, tenant and actor of the first attempt, so its events stay together
 - A Sidekiq process can run the jobs left in Redis for a class that includes `SolidOps::SidekiqCompat`. In 1.0.0 they failed with "undefined method jid="
 - `sidekiq_options retry: false` was ignored when a parent class retried
 - `SolidOps::SidekiqCompat` retried errors that `ApplicationJob` discards with `discard_on`

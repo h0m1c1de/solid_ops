@@ -41,7 +41,7 @@ RSpec.describe SolidOps::SidekiqScan do
     expect(described_class.new(@root).findings.map { |f| [f.path, f.line, f.advice] }).to match(
       [
         ["Procfile", 2, %r{bin/jobs}],
-        ["config/initializers/sidekiq.rb", 1, /Current attributes/],
+        ["config/initializers/sidekiq.rb", 1, /config.current_attributes/],
         ["config/initializers/sidekiq.rb", 2, /check it by hand/],
         ["lib/timer.rb", 1, /around_perform/],
         *(1..3).map { |line| ["test/a_test.rb", line, /perform_enqueued_jobs/] }
