@@ -49,13 +49,15 @@ RSpec.describe SolidOps::SidekiqScan do
     )
   end
 
-  it "leaves a job that already moved alone, except for its options" do
+  it "stops listing options once no class includes Sidekiq::Job" do
     write "app/jobs/a_job.rb", "class AJob < ApplicationJob\n  include SolidOps::SidekiqCompat\n  sidekiq_options retry: 3, dead: false\nend\n"
+    expect(described_class.new(@root).findings).to be_empty
 
-    expect(described_class.new(@root).findings).to match([have_attributes(line: 3, level: :ready)])
+    write "app/jobs/b_job.rb", "class BJob\n  include Sidekiq::Job\nend\n"
+    expect(described_class.new(@root).findings.map { |f| [f.path, f.line] }).to eq([["app/jobs/a_job.rb", 3], ["app/jobs/b_job.rb", 2]])
   end
 
   it "says so when there is nothing to change" do
-    expect(described_class.new(@root).report).to eq("No Sidekiq usage found.")
+    expect(described_class.new(@root).report).to eq("Nothing left to change for a move from Sidekiq.")
   end
 end

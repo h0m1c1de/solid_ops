@@ -10,6 +10,7 @@ These come from moving a sample shop with 12 Sidekiq workers to Solid Queue.
 
 ### Added
 
+- A guide for [switching from Sidekiq](docs/switching_from_sidekiq.md)
 - `config.current_attributes` carries `Current` values, such as the tenant, into jobs and their retries
 - `SolidOps::SidekiqCompat` supports `sidekiq_retry_in`, `sidekiq_retries_exhausted`, `perform_sync`, `set(...)` followed by any `perform_` method, and the options `dead` and `backtrace`
 - `bin/rails solid_ops:sidekiq_scan` finds middleware classes, Current attributes, test helpers, process files and every other mention of Sidekiq
