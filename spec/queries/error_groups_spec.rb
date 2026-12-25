@@ -16,6 +16,19 @@ RSpec.describe SolidOps::ErrorGroups do
       .to eq([["KeyError", 2, %w[AJob BJob]], ["ArgumentError", 1, %w[AJob]]])
   end
 
+  it "ignores request ids that mix letters and digits" do
+    %w[req_b8f59a req_abcdef].each { |id| create_job(state: "failed", error: IOError.new("Too many requests, #{id}")) }
+
+    expect(groups.first).to have_attributes(exception_class: "IOError", failures: 2)
+  end
+
+  it "counts failures over time, from the first one until now" do
+    failures = SolidQueue::FailedExecution.joins(:job).order(:id).first(2)
+    failures.zip([60.minutes, 1.minute]) { |failure, age| failure.update!(created_at: age.ago) }
+
+    expect(groups.first.timeline(slots: 4).map(&:last)).to eq([1, 0, 0, 1])
+  end
+
   it "finds the jobs of a group" do
     expect(described_class.new.job_ids_for(groups.first.fingerprint)).to match_array(SolidQueue::Job.first(2).map(&:id))
   end

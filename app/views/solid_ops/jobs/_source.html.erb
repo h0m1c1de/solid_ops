@@ -1,0 +1,8 @@
+<% trace = SolidOps::Backtrace.new(backtrace) %>
+<% if trace.location %><h3>Where it broke</h3><p class="mono"><%= trace.location %></p><% end %>
+<% if (excerpt = trace.excerpt).any? %>
+  <div class="scroll source" tabindex="0" role="region" aria-label="Source around the error">
+    <% excerpt.each do |line| %><div<%= ' class="raised"'.html_safe if line.raised %>><span><%= line.number %></span><code><%= line.text %></code></div><% end %>
+  </div>
+<% end %>
+<% if trace.lines.any? %><details><summary>Full backtrace</summary><pre><%= trace.lines.first(60).join("\n") %></pre></details><% end %>

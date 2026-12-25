@@ -1,0 +1,54 @@
+<div class="actions">
+  <%= state_tag job_state(job) %>
+  <% if job.failed? %><%= action_button "Retry", solid_ops.retry_job_path(job.id), tone: "primary" %><% end %>
+  <% unless job.finished? || job.claimed? %><%= action_button "Discard", solid_ops.discard_job_path(job.id), confirm: "Discard this job? This cannot be undone.", tone: "danger" %><% end %>
+</div>
+<% if @slow %>
+  <section class="slow">
+    <h3>Running for <%= brief_duration(@slow.elapsed) %>. It usually takes <%= format_duration(@slow.usual * 1000) %>.</h3>
+    <%= overrun_bar(@slow) %>
+    <p class="muted">The mark is where it normally ends.</p>
+  </section>
+<% end %>
+<% if (process = job.claimed_execution&.process) %>
+  <section>
+    <p>Worker <%= process.pid %> on <%= process.hostname %> last reported <%= time_ago_short(process.last_heartbeat_at) %>.
+      <%= "It has stopped reporting, so it has probably died." if process.last_heartbeat_at < SolidQueue.process_alive_threshold.ago %></p>
+    <% if @slow %><%= action_button "This is expected", solid_ops.expect_job_path(job.id) %><% end %>
+  </section>
+<% end %>
+<% if @status %>
+  <section>
+    <h3>Progress</h3>
+    <p><% if @status.percent %><meter min="0" max="100" value="<%= @status.percent %>"></meter> <%= @status.percent %>%<% else %><%= number_with_delimiter(@status.progress) %><% end %> <%= @status.message %></p>
+  </section>
+<% end %>
+<% if job.failed? %>
+  <% error = job_error(job) %>
+  <section>
+    <p class="bad"><%= error[:exception_class] %></p>
+    <p class="message"><%= error[:message].to_s.truncate(1_000) %></p>
+    <p><%= link_to "See every job that failed this way", solid_ops.errors_jobs_path(group: @fingerprint) %></p>
+    <%= render "solid_ops/jobs/source", backtrace: error[:backtrace] %>
+  </section>
+<% end %>
+<section>
+  <h3>What happened</h3>
+  <ol class="history">
+    <% job_history(job, @failures).each do |mark, step, detail, time| %>
+      <li class="<%= mark %>"><strong><%= step %></strong><span class="muted"><%= [detail, format_datetime(time)].compact_blank.join(", ") %></span></li>
+    <% end %>
+  </ol>
+</section>
+<section><h3>Arguments</h3><pre><%= pretty_json(job.arguments.is_a?(Hash) ? job.arguments["arguments"] : job.arguments) %></pre></section>
+<section>
+  <h3>Details</h3>
+  <dl class="facts">
+    <% if batches_available? && job.batch_id %><dt>Batch</dt><dd><%= link_to job.batch_id, solid_ops.batch_path(job.batch_id) %></dd><% end %>
+    <dt>Class</dt><dd><%= link_to job.class_name, solid_ops.jobs_path(job_class: job.class_name) %></dd>
+    <% { "Priority" => job.priority, "Active Job id" => job.active_job_id, "Concurrency key" => job.concurrency_key, "Created" => format_datetime(job.created_at),
+         "Scheduled for" => format_datetime(job.scheduled_at), "Finished" => format_datetime(job.finished_at) }.compact.each do |label, value| %>
+      <dt><%= label %></dt><dd class="mono"><%= value %></dd>
+    <% end %>
+  </dl>
+</section>

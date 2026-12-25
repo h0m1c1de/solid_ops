@@ -7,7 +7,7 @@ module SolidOps
   #   SolidOps.extensions.dashboard_panel("limits/panel")
   #   SolidOps.extensions.permit { |controller, action| action.name != "discard" || controller.current_user.admin? }
   class Extensions
-    NavItem = Struct.new(:label, :path, keyword_init: true)
+    NavItem = Data.define(:label, :path, :count)
 
     # A change somebody makes or could make, such as "solid_ops/jobs", "bulk",
     # { "operation" => "retry" }. The names are those of the controller and action.
@@ -20,11 +20,24 @@ module SolidOps
       @dashboard_panels = []
       @authorizers = []
       @permissions = []
+      @attention = []
     end
 
-    # path takes the view. The item is left out when it returns nil.
-    def nav_item(label:, path:)
-      @nav_items << NavItem.new(label: label, path: path)
+    # path takes the view. The item is left out when it returns nil. count takes the
+    # view too, runs on every page, and is shown beside the label unless it is zero.
+    def nav_item(label:, path:, count: nil)
+      @nav_items << NavItem.new(label: label, path: path, count: count)
+    end
+
+    # Adds to the list that opens the overview. The block takes the view and returns
+    # hashes with the fields of SolidOps::Attention::Item, such as
+    #   { tone: "bad", figure: "3", title: "Three", detail: "Why", label: "Open", path: "/x" }
+    def attention(&block)
+      @attention << block
+    end
+
+    def attention_items(view)
+      @attention.flat_map { |block| Array(block.call(view)) }
     end
 
     # partial is rendered at the foot of the main dashboard.

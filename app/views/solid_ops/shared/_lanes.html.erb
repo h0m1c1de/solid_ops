@@ -1,0 +1,35 @@
+<%
+  longest = lanes.lanes.map(&:ready).max.to_i
+  unit = block_unit(longest)
+%>
+<div class="head sub">
+  <h2><%= title %></h2>
+  <p>A small block is <%= unit == 1 ? "one waiting job" : "#{number_with_delimiter(unit)} waiting jobs" %>. A yellow block is one running job.</p>
+</div>
+<% if lanes.lanes.any? %>
+  <div class="dock" role="table" aria-label="Queues">
+    <div class="lane top" role="row">
+      <span role="columnheader">Queue</span><span role="columnheader" class="in">Waiting</span><span role="columnheader">Running</span>
+      <span role="columnheader" class="num">Oldest wait</span><span role="columnheader" class="num wide"><%= "Per minute" if lanes.rates? %></span>
+      <span role="columnheader" class="num">Failed</span><span role="columnheader" class="wide"><span class="hide">Change</span></span>
+    </div>
+    <% lanes.lanes.each do |lane| %>
+      <div class="lane<%= " paused" if lane.paused %>" role="row">
+        <span role="cell" class="name"><%= link_to lane.name, solid_ops.jobs_path(queue: lane.name) %><% if lane.paused %> <span class="muted">paused</span><% end %></span>
+        <span role="cell" class="in"><span class="muted"><%= number_with_delimiter(lane.ready) %></span><%= queue_blocks(lane.ready, unit) %></span>
+        <span role="cell" class="runs">
+          <% lane.running.first(12).each do |job| %>
+            <% about = "#{job.class_name}, running for #{duration_since(job.claimed_execution.created_at)}" %>
+            <%= link_to "", solid_ops.jobs_path(state: "claimed", queue: lane.name, job: job.id), title: about, "aria-label": about, class: ("late" if lanes.slow?(job)) %>
+          <% end %>
+          <% if lane.running.size > 12 %><span class="muted">+<%= lane.running.size - 12 %></span><% end %>
+          <% if lane.running.empty? %><span class="muted none">none</span><% end %>
+        </span>
+        <span role="cell" class="num" data-label="Oldest wait"><strong><%= lane.wait ? brief_duration(lane.wait) : "0s" %></strong></span>
+        <span role="cell" class="num wide" data-label="Per minute"><% if lanes.rates? %><strong><%= number_with_delimiter(lane.per_minute) %></strong><% end %></span>
+        <span role="cell" class="num" data-label="Failed"><% if lane.failed.positive? %><%= link_to number_with_delimiter(lane.failed), solid_ops.jobs_path(state: "failed", queue: lane.name), class: "bad" %><% else %><span class="muted">0</span><% end %></span>
+        <span role="cell" class="change wide"><%= lane.paused ? action_button("Resume", solid_ops.resume_queue_path(lane.name)) : action_button("Pause", solid_ops.pause_queue_path(lane.name), confirm: "Pause #{lane.name}? Its jobs will wait until you resume it.") %></span>
+      </div>
+    <% end %>
+  </div>
+<% else %><p class="empty">No queues yet. A queue appears here once a job is enqueued to it.</p><% end %>

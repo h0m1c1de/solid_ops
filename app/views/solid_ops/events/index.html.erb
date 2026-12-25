@@ -1,4 +1,5 @@
-<%= page_title "Events", "Job, cache and broadcast activity, linked by trace." %>
+<%= page_title "Activity", "Job, cache and broadcast activity, linked by trace." %>
+<%= section_tabs "Activity", "Every event" => solid_ops.events_path, "Jobs" => solid_ops.dashboard_jobs_path %>
 <form class="filters" method="get" action="<%= solid_ops.events_path %>">
   <label>Type <%= select_tag :event_type, options_for_select(%w[cable.broadcast job.enqueue job.perform_start job.perform cache.read cache.write cache.delete], params[:event_type]), include_blank: "All" %></label>
   <label>Name <%= search_field_tag :q, params[:q] %></label>

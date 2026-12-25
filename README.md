@@ -39,8 +39,10 @@ The dashboard works immediately — enqueue a job, write to cache, or broadcast 
 - Configurable sampling, redaction, and retention
 
 **Queue Management** (Solid Queue):
-- Job browser with filters by state, queue, class, error, age and text, plus bulk retry and discard of the filtered set
-- Error groups: failures with the same cause on one row, retried or discarded together
+- An overview that opens with what needs you: new errors, stuck jobs, paused queues and dead workers
+- Pages that update themselves, on a phone too, in light and dark
+- Job browser with filters by state, queue, class, error, age and text, plus bulk retry and discard of the filtered set or of checked jobs
+- Error groups: failures by cause, with the code that raised them. Retry one job first, then the rest
 - Failure history: every failed attempt stays visible after a retry succeeds
 - Batches with live progress (Solid Queue 1.7 or later)
 - Recurring tasks: last and next run, run now, and add or remove tasks at runtime (Solid Queue 1.4 or later)
@@ -312,6 +314,12 @@ SolidOps.configure do |config|
 
   # Fail the health probe when the oldest ready job has waited longer
   config.health_max_latency = 5.minutes
+
+  # Seconds between updates of an open dashboard page, nil for none
+  config.live_interval = 5
+
+  # Show the lines of your code around an error
+  config.show_source = true
 end
 ```
 
@@ -341,6 +349,21 @@ SolidOps.extensions.permit do |controller, action|
 end
 ```
 
+### Extending the dashboard
+
+```ruby
+SolidOps.extensions.nav_item(label: "Imports", path: ->(view) { view.main_app.imports_path }, count: ->(_) { Import.stuck.count })
+
+# Adds to the list that opens the overview
+SolidOps.extensions.attention do |view|
+  Import.stuck.map do |import|
+    { tone: "bad", figure: import.age, title: "#{import.name} is stuck", label: "Open", path: view.main_app.import_path(import) }
+  end
+end
+```
+
+Both blocks run often, so keep them cheap: a `count` on every page, `attention` each time that an open overview updates.
+
 ### Automatic Purging
 
 Old events are not purged automatically. Set up a recurring job or cron:
@@ -358,7 +381,8 @@ solid_ops_purge:
 ## Production Notes
 
 - **Authentication**: closed outside development and test until you set `auth_check`.
-- **Running jobs** — the Running Jobs page uses `COUNT(*)` for the total and caps the displayed list at 500 rows to avoid loading thousands of records into memory.
+- **Live pages**: an open page asks for its live parts every `live_interval` seconds, and less often when the answer is slow. Pages in a hidden tab do not ask. The overview draws at most 500 running jobs.
+- **Source code**: with `show_source` the dashboard shows lines of files under `app` and `lib` to everyone that `auth_check` lets in.
 - **Bulk operations** — `Retry All` processes failed jobs in batches of 100. `Clear All` (cache) deletes in batches of 1,000. Neither locks the table for the full duration.
 - **Availability checks** — `solid_queue_available?`, `solid_cache_available?`, and `solid_cable_available?` are memoized per-process (one schema query at boot, not per request).
 - **Event recording**: events are buffered in memory and written in bulk by a background thread on its own connection, every `flush_interval` seconds. Requests do not wait for it, and a failure is logged rather than raised. Events still in memory are lost if the process is killed.
@@ -379,18 +403,16 @@ The engine mounts at `/solid_ops` by default. Available pages:
 
 | Path | Description |
 |------|-------------|
-| `/solid_ops` | Main dashboard with event breakdown |
+| `/solid_ops` | What needs you, queues right now, recent history |
 | `/solid_ops/dashboard/jobs` | Job event analytics |
 | `/solid_ops/dashboard/cache` | Cache hit/miss analytics |
 | `/solid_ops/dashboard/cable` | Cable broadcast analytics |
 | `/solid_ops/events` | Event explorer with filtering |
 | `/solid_ops/queues` | Queue management (pause/resume) |
-| `/solid_ops/jobs` | Job browser with filters and bulk actions |
+| `/solid_ops/jobs` | Jobs by state, with search and bulk actions |
 | `/solid_ops/jobs/errors` | Failed jobs grouped by cause |
 | `/solid_ops/batches` | Batches and their progress |
 | `/solid_ops/health` | Health probe (JSON) |
-| `/solid_ops/jobs/running` | Currently executing jobs |
-| `/solid_ops/jobs/failed` | Failed jobs (retry/discard) |
 | `/solid_ops/processes` | Active workers & supervisors |
 | `/solid_ops/recurring-tasks` | Recurring tasks: run, add, remove |
 | `/solid_ops/cache` | Cache entry browser |

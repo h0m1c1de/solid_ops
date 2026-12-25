@@ -11,7 +11,7 @@ RSpec.describe SolidOps::DashboardController, type: :request do
     it "renders the dashboard" do
       get "/solid_ops"
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("SolidOps")
+      expect(response.body).to include("Solid Ops")
     end
   end
 

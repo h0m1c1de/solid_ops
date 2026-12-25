@@ -6,10 +6,10 @@ module SolidOps
     skip_forgery_protection
 
     ROOT = SolidOps::Engine.root.join("app/assets/solid_ops")
-    TYPES = { "application.css" => "text/css", "application.js" => "text/javascript" }.freeze
+    TYPES = { "application.css" => "text/css", "application.js" => "text/javascript", "archivo.woff2" => "font/woff2" }.freeze
 
     def self.version
-      @version ||= Digest::SHA256.hexdigest(TYPES.keys.map { |name| ROOT.join(name).read }.join).first(12)
+      @version ||= Digest::SHA256.hexdigest(TYPES.keys.map { |name| ROOT.join(name).binread }.join).first(12)
     end
 
     def show

@@ -8,16 +8,11 @@ module SolidOps
       "1h" => [1.hour, 2.minutes], "6h" => [6.hours, 10.minutes], "24h" => [24.hours, 30.minutes], "7d" => [7.days, 6.hours]
     }.freeze
 
+    # The script asks again every few seconds for what is happening now. History
+    # comes from the events table, which can be large, so it loads with the page.
     def index
-      @window = time_window
-      base = SolidOps::Event.since(@window)
-
-      @stats = base.totals_by_type
-
-      performs = base.where(event_type: "job.perform")
-      @runs = performs.timeline(from: @window, step: chart_step)
-      @failures = performs.failed_performs.timeline(from: @window, step: chart_step)
-      load_backlog if solid_queue_available?
+      load_queues if solid_queue_available?
+      load_history unless live_request?
     end
 
     def jobs
@@ -63,19 +58,28 @@ module SolidOps
 
     private
 
-    def load_backlog
-      health = HealthCheck.new
-      @health_failures = health.failures
-      return if @health_failures.include?("database")
+    def load_queues
+      health = HealthCheck.new.failures
+      return @database_down = true if health.include?("database")
 
-      @latency = health.latency
-      @backlog = {
-        "ready" => SolidQueue::ReadyExecution.count,
-        "claimed" => SolidQueue::ClaimedExecution.count,
-        "scheduled" => SolidQueue::ScheduledExecution.count,
-        "blocked" => SolidQueue::BlockedExecution.count,
-        "failed" => SolidQueue::FailedExecution.count
-      }
+      @lanes = QueueLanes.new
+      @threads = SolidQueue::Process.where(kind: "Worker").sum { |worker| helpers.worker_threads(worker) }
+      @attention = Attention.new(helpers, lanes: @lanes, health_failures: health, expected: expected_jobs)
+    end
+
+    def load_history
+      @window = time_window
+      events = SolidOps::Event.since(@window)
+      performs = events.where(event_type: "job.perform")
+
+      @stats = events.totals_by_type
+      @hits = events.cache_hits.count if @stats["cache.read"]
+      @runs = performs.timeline(from: @window, step: chart_step)
+      @failures = performs.failed_performs.timeline(from: @window, step: chart_step)
+    end
+
+    def expected_jobs
+      (session[:solid_ops_expected] || {}).filter_map { |id, ends_at| id.to_i if ends_at > Time.current.to_i }
     end
 
     def time_window

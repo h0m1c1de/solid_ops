@@ -7,7 +7,7 @@ SolidOps::Engine.routes.draw do
   get "dashboard/cache", to: "dashboard#cache", as: :dashboard_cache
   get "dashboard/cable", to: "dashboard#cable", as: :dashboard_cable
 
-  get "assets/:name", to: "assets#show", as: :asset, constraints: { name: /[a-z.]+/ }, format: false
+  get "assets/:name", to: "assets#show", as: :asset, constraints: { name: /[a-z0-9.]+/ }, format: false
   get "health", to: "health#show", as: :health
 
   # Queue management (Solid Queue)
@@ -21,6 +21,7 @@ SolidOps::Engine.routes.draw do
     member do
       post :retry
       post :discard
+      post :expect
     end
     collection do
       get :running

@@ -1,4 +1,5 @@
-<%= page_title "Cable activity" do %><%= render "solid_ops/shared/time_window" %><% end %>
+<%= page_title "Cable" do %><%= render "solid_ops/shared/time_window" %><% end %>
+<%= section_tabs "Cable", "Broadcasts" => solid_ops.dashboard_cable_path, "Channels" => solid_ops.channels_path %>
 <dl class="stats">
   <%= stat "Broadcasts", number_with_delimiter(@broadcast_count) %>
   <%= stat "Average", format_duration(@avg_duration) %>

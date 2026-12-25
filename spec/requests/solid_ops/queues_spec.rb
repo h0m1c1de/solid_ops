@@ -27,14 +27,9 @@ RSpec.describe SolidOps::QueuesController, type: :request do
   end
 
   describe "GET /solid_ops/queues/:id" do
-    before do
-      SolidQueue::Job.create!(queue_name: "default", class_name: "TestJob", created_at: Time.current)
-    end
-
-    it "shows queue details" do
+    it "shows the jobs of the queue" do
       get "/solid_ops/queues/default"
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("default")
+      expect(response).to redirect_to("/solid_ops/jobs?queue=default")
     end
   end
 

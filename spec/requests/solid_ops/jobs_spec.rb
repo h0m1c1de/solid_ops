@@ -27,42 +27,10 @@ RSpec.describe "SolidOps::JobsController", type: :request do
     end
   end
 
-  describe "GET /solid_ops/jobs/running" do
-    it "returns running jobs page" do
-      get "/solid_ops/jobs/running"
-      expect(response).to have_http_status(:ok)
-    end
-
-    context "with claimed executions" do
-      before do
-        process = SolidQueue::Process.create!(kind: "Worker", last_heartbeat_at: Time.current, pid: 1, hostname: "test", name: "w1", created_at: Time.current)
-        SolidQueue::ClaimedExecution.create!(job: job, process: process, created_at: 2.minutes.ago)
-      end
-
-      it "lists running jobs" do
-        get "/solid_ops/jobs/running"
-        expect(response).to have_http_status(:ok)
-        expect(response.body).to include("TestJob")
-      end
-    end
-  end
-
-  describe "GET /solid_ops/jobs/failed" do
-    it "returns failed jobs page" do
-      get "/solid_ops/jobs/failed"
-      expect(response).to have_http_status(:ok)
-    end
-
-    context "with failed executions" do
-      before do
-        SolidQueue::FailedExecution.create!(job: job, error: "RuntimeError: boom", created_at: Time.current)
-      end
-
-      it "lists failed jobs" do
-        get "/solid_ops/jobs/failed"
-        expect(response).to have_http_status(:ok)
-        expect(response.body).to include("TestJob")
-      end
+  it "sends the old lists of running and failed jobs to the filtered list" do
+    { "running" => "claimed", "failed" => "failed" }.each do |path, state|
+      get "/solid_ops/jobs/#{path}"
+      expect(response).to redirect_to("/solid_ops/jobs?state=#{state}")
     end
   end
 
@@ -74,7 +42,7 @@ RSpec.describe "SolidOps::JobsController", type: :request do
     it "retries a failed job and redirects" do
       allow_any_instance_of(SolidQueue::Job).to receive(:retry)
       post "/solid_ops/jobs/#{job.id}/retry"
-      expect(response).to redirect_to("/solid_ops/jobs/failed")
+      expect(response).to redirect_to("/solid_ops/jobs?state=failed")
     end
   end
 
@@ -86,14 +54,14 @@ RSpec.describe "SolidOps::JobsController", type: :request do
     it "discards a failed job and redirects" do
       allow_any_instance_of(SolidQueue::FailedExecution).to receive(:discard)
       post "/solid_ops/jobs/#{job.id}/discard"
-      expect(response).to redirect_to("/solid_ops/jobs/failed")
+      expect(response).to redirect_to("/solid_ops/jobs?state=failed")
     end
   end
 
   describe "POST /solid_ops/jobs/:id/discard without failed execution" do
     it "handles job with no failed_execution gracefully" do
       post "/solid_ops/jobs/#{job.id}/discard"
-      expect(response).to redirect_to("/solid_ops/jobs/failed")
+      expect(response).to redirect_to("/solid_ops/jobs?state=failed")
     end
   end
 
@@ -103,7 +71,7 @@ RSpec.describe "SolidOps::JobsController", type: :request do
     it "retries them all" do
       post "/solid_ops/jobs/retry_all"
 
-      expect(response).to redirect_to("/solid_ops/jobs/failed")
+      expect(response).to redirect_to("/solid_ops/jobs?state=failed")
       expect(flash[:notice]).to eq("2 failed jobs queued for retry.")
       expect(failed.map(&:reload)).to all(be_ready)
     end
@@ -119,7 +87,7 @@ RSpec.describe "SolidOps::JobsController", type: :request do
       stub_const("SolidOps::BulkJobAction::LIMIT", 1)
       post "/solid_ops/jobs/retry_all"
 
-      expect(flash[:notice]).to eq("1 failed jobs queued for retry. More remain, so run it again.")
+      expect(flash[:notice]).to eq("1 failed job queued for retry. More remain, so run it again.")
     end
   end
 
@@ -129,7 +97,7 @@ RSpec.describe "SolidOps::JobsController", type: :request do
     it "deletes and counts only jobs that are past the retention period" do
       post "/solid_ops/jobs/clear_finished"
 
-      expect(response).to redirect_to("/solid_ops/queues")
+      expect(response).to redirect_to("/solid_ops/jobs?state=finished")
       expect(flash[:notice]).to eq("1 finished jobs cleared.")
       expect(SolidQueue::Job.finished.count).to eq(1)
     end
@@ -147,7 +115,7 @@ RSpec.describe "SolidOps::JobsController", type: :request do
   describe "DELETE /solid_ops/jobs/:id" do
     it "deletes a job and redirects" do
       delete "/solid_ops/jobs/#{job.id}"
-      expect(response).to redirect_to("/solid_ops/queues")
+      expect(response).to redirect_to("/solid_ops/jobs")
       expect(flash[:notice]).to match(/deleted/)
       expect(SolidQueue::Job.exists?(job.id)).to be false
     end

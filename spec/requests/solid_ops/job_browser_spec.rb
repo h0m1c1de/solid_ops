@@ -3,10 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Job browser", type: :request do
-  let(:page) { Nokogiri::HTML(response.body) }
-
-  def rows
-    page.css("main tbody tr").map { |row| row.text.squish }
+  def page
+    Nokogiri::HTML(response.body)
   end
 
   describe "GET /jobs" do
@@ -14,7 +12,7 @@ RSpec.describe "Job browser", type: :request do
       %w[ready scheduled claimed failed finished].each { |state| create_job(class_name: "#{state.capitalize}Job", state: state) }
       get "/solid_ops/jobs"
 
-      expect(rows.map { |row| row.split.values_at(0, 2) }).to eq(
+      expect(page.css("main tbody tr").map { |row| [row.at_css("td.wide a").text, row.at_css(".state").text] }).to eq(
         [%w[FinishedJob finished], %w[FailedJob failed], %w[ClaimedJob running], %w[ScheduledJob scheduled], %w[ReadyJob ready]]
       )
     end
@@ -57,7 +55,46 @@ RSpec.describe "Job browser", type: :request do
       2.times { |n| create_job(state: "failed", error: KeyError.new("row #{n}")) }
       get "/solid_ops/jobs/errors"
 
-      expect(rows).to contain_exactly(a_string_matching(/\A2 KeyError row \d TestJob/))
+      expect(page.css(".causes a").map { |cause| cause.text.squish }).to contain_exactly(a_string_matching(/\A2 KeyError\s?TestJob/))
+    end
+
+    it "shows one cause at a time, with the code that raised it left to the backtrace" do
+      create_job(state: "failed", error: IOError.new("closed"))
+      job = create_job(state: "failed", error: KeyError.new("missing"))
+      get "/solid_ops/jobs/errors", params: { group: SolidOps::ErrorGroups.fingerprint(job.failed_execution) }
+
+      expect(page.at_css(".cause h2").text).to eq("missing")
+      expect(page.css(".fix button").map(&:text)).to eq(%w[Retry Discard])
+    end
+
+    it "retries one job first, then offers the rest" do
+      jobs = Array.new(3) { create_job(state: "failed", error: KeyError.new("x")) }
+      group = SolidOps::ErrorGroups.fingerprint(jobs.first.failed_execution)
+      get "/solid_ops/jobs/errors"
+      expect(page.css(".fix button").map(&:text)).to eq(["Retry one first", "Retry all 3", "Discard"])
+
+      post "/solid_ops/jobs/bulk", params: { operation: "retry", fingerprint: group, only: jobs.last.id }
+      expect(jobs.map { |job| job.reload.failed? }).to eq([true, true, false])
+      follow_redirect!
+      expect(page.at_css(".fix.running").text).to include("Job #{jobs.last.id} is in line now.")
+
+      jobs.last.ready_execution.destroy!
+      jobs.last.update!(finished_at: Time.current)
+      get response.request.fullpath
+      expect(page.css(".fix.finished button").map(&:text)).to eq(["Retry the other 2", "Discard"])
+    end
+
+    it "still tells the result when the retried job was the only one of its cause" do
+      job = create_job(state: "failed", error: KeyError.new("x"))
+      group = SolidOps::ErrorGroups.fingerprint(job.failed_execution)
+      post "/solid_ops/jobs/bulk", params: { operation: "retry", fingerprint: group, only: job.id }
+      follow_redirect!
+      expect(page.at_css(".notice").text).to include("is on its way again")
+
+      job.reload.ready_execution.destroy!
+      SolidQueue::FailedExecution.create!(job: job, exception: IOError.new("closed"))
+      get response.request.fullpath
+      expect(page.at_css(".notice.alert").text).to include("failed again, for another reason")
     end
 
     it "says when there are none" do
@@ -74,18 +111,42 @@ RSpec.describe "Job browser", type: :request do
       SolidOps::JobStatus.track(active_job, state: "failed", progress: 1, total: 4)
       get "/solid_ops/jobs/#{job.id}"
 
-      expect(page.at_css("main").text.squish).to include("KeyError <b>missing</b>").and include("25%").and match(/2 IOError closed/)
+      expect(page.at_css("main").text.squish).to include("KeyError <b>missing</b>").and include("25%").and match(/Attempt 2 failed ?IOError/)
+    end
+  end
+
+  describe "GET /jobs?job=" do
+    it "shows a job beside the list and keeps the filters" do
+      job = create_job(state: "claimed", queue_name: "mail", args: ["order 7"])
+      get "/solid_ops/jobs", params: { queue: "mail", job: job.id }
+
+      expect(page.at_css("#panel").text).to include("order 7", "Running now")
+      expect(page.at_css("#panel a[data-close]")["href"]).to eq("/solid_ops/jobs?queue=mail")
+      expect(page.css("tr[aria-current]").size).to eq(1)
+    end
+
+    it "says when the job is gone" do
+      get "/solid_ops/jobs", params: { job: 1 }
+      expect(page.at_css("#panel").text).to include("is gone")
     end
   end
 
   describe "POST /jobs/bulk" do
+    it "applies to checked jobs only" do
+      jobs = Array.new(3) { create_job(state: "failed") }
+      post "/solid_ops/jobs/bulk", params: { operation: "retry", ids: jobs.first(2).map(&:id) }
+
+      expect(jobs.map { |job| job.reload.failed? }).to eq([false, false, true])
+      expect(flash[:notice]).to eq("2 jobs queued for retry.")
+    end
+
     it "applies to one group of errors" do
       job = create_job(state: "failed", error: KeyError.new("x"))
       other = create_job(state: "failed", error: IOError.new("x"))
       post "/solid_ops/jobs/bulk", params: { operation: "retry", fingerprint: SolidOps::ErrorGroups.fingerprint(job.failed_execution) }
 
       expect([job, other].map { |record| record.reload.failed? }).to eq([false, true])
-      expect(flash[:notice]).to eq("1 jobs queued for retry.")
+      expect(flash[:notice]).to eq("1 job queued for retry.")
     end
 
     it "applies to the current filters" do

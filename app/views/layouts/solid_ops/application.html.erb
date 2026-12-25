@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="en"<% if theme %> data-theme="<%= theme %>"<% end %>>
 <head>
   <meta charset="utf-8">
-  <title><%= [content_for(:title), "SolidOps"].compact_blank.join(" | ") %></title>
+  <title><%= [content_for(:title), "Solid Ops"].compact_blank.join(" | ") %></title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <%= csrf_meta_tags %>
   <link rel="stylesheet" href="<%= asset_url_for("application.css") %>">
   <script src="<%= asset_url_for("application.js") %>" defer></script>
 </head>
-<body class="so">
+<body class="so" data-live-seconds="<%= SolidOps.configuration.live_interval %>">
   <a class="skip" href="#content">Skip to content</a>
   <%= render "solid_ops/shared/nav" %>
   <main id="content">

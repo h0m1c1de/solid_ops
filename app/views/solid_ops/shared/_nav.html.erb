@@ -1,26 +1,19 @@
-<%
-  groups = { nil => [["Overview", solid_ops.root_path], ["Events", solid_ops.events_path]] }
-  if solid_queue_available?
-    groups["Queue"] = [
-      ["Queues", solid_ops.queues_path], ["Jobs", solid_ops.jobs_path], ["Running", solid_ops.running_jobs_path],
-      ["Failed", solid_ops.failed_jobs_path], ["Errors", solid_ops.errors_jobs_path],
-      (["Batches", solid_ops.batches_path] if batches_available?),
-      ["Recurring", solid_ops.recurring_tasks_path], ["Processes", solid_ops.processes_path], ["Job activity", solid_ops.dashboard_jobs_path]
-    ].compact
-  end
-  groups["Cache"] = [["Entries", solid_ops.cache_entries_path], ["Cache activity", solid_ops.dashboard_cache_path]] if solid_cache_available?
-  groups["Cable"] = [["Channels", solid_ops.channels_path], ["Cable activity", solid_ops.dashboard_cable_path]] if solid_cable_available?
-  extra = SolidOps.extensions.nav_items.filter_map { |item| (path = item.path.call(self)) && [item.label, path] }
-  groups["More"] = extra if extra.any?
-%>
-<nav class="side" aria-label="Main">
-  <a class="brand" href="<%= solid_ops.root_path %>">SolidOps</a>
-  <% groups.each do |name, items| %>
-    <ul>
-      <% if name %><li class="group"><%= name %></li><% end %>
-      <% items.each do |label, path| %>
-        <li><%= link_to label, path, "aria-current": (current_page?(path) ? "page" : nil) %></li>
-      <% end %>
-    </ul>
-  <% end %>
+<nav class="side" id="nav" aria-label="Main" data-live>
+  <a class="brand" href="<%= solid_ops.root_path %>">
+    <svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><path d="M0 0h18v8H8v4h10v18H0v-8h10v-4H0zM21 0h9v12h-9zM21 15h9v15h-9z" /></svg>
+    Solid Ops
+  </a>
+  <div class="menus">
+    <% navigation.each do |links| %>
+      <ul>
+        <% links.each do |item| %>
+          <li><%= link_to item.path, "aria-current": ("page" if item.current) do %><span><%= item.label %></span><% if item.count %> <span class="count"><%= item.count %></span><% end %><% end %></li>
+        <% end %>
+      </ul>
+    <% end %>
+  </div>
+  <div class="switches" data-script hidden>
+    <button type="button" data-toggle="live">Pause updates</button>
+    <button type="button" data-toggle="theme">Dark look</button>
+  </div>
 </nav>

@@ -1,24 +1,26 @@
-<%= page_title "Recurring tasks", "Schedules from config/recurring.yml, and tasks added at runtime" %>
-<% if @tasks.any? %>
-  <div class="scroll"><table>
-    <thead><tr><th>Task</th><th>Runs</th><th>Schedule</th><th>Last run</th><th>Next run</th><th></th></tr></thead>
-    <tbody>
-      <% @tasks.each do |task| %>
-        <tr>
-          <td class="wide"><strong><%= task.key %></strong><% if task.description.present? %><br><span class="muted"><%= task.description %></span><% end %></td>
-          <td class="wide mono"><%= task.class_name.presence || task.command %></td>
-          <td><%= task.schedule %></td>
-          <td class="nowrap"><%= @last_runs[task.key] ? time_ago_short(@last_runs[task.key]) : "Never" %></td>
-          <td class="nowrap mono"><%= format_datetime(task.next_time) if task.respond_to?(:next_time) %></td>
-          <td class="num nowrap">
-            <%= action_button "Run now", solid_ops.run_recurring_task_path(task.key), confirm: "Run #{task.key} now?" %>
-            <% if !task.static? && dynamic_tasks_available? %><%= action_button "Remove", solid_ops.recurring_task_path(task.key), method: :delete, confirm: "Remove #{task.key}?", tone: "danger" %><% end %>
-          </td>
-        </tr>
-      <% end %>
-    </tbody>
-  </table></div>
-<% else %><p class="empty">No recurring tasks. Add them to config/recurring.yml, or below.</p><% end %>
+<%= page_title "Schedule", "Schedules from config/recurring.yml, and tasks added at runtime" %>
+<div id="tasks" data-live>
+  <% if @tasks.any? %>
+    <div class="scroll"><table>
+      <thead><tr><th>Task</th><th>Runs</th><th>Schedule</th><th>Last run</th><th>Next run</th><th><span class="hide">Change</span></th></tr></thead>
+      <tbody>
+        <% @tasks.each do |task| %>
+          <tr>
+            <td class="wide"><strong><%= task.key %></strong><% if task.description.present? %><span class="more"><%= task.description %></span><% end %></td>
+            <td class="wide mono"><%= task.class_name.presence || task.command %></td>
+            <td><%= task.schedule %></td>
+            <td class="nowrap"><%= @last_runs[task.key] ? time_ago_short(@last_runs[task.key]) : "Never" %></td>
+            <td class="nowrap"><% if task.respond_to?(:next_time) && task.next_time %><span title="<%= format_datetime(task.next_time) %>"><%= due_in(task.next_time) %></span><% end %></td>
+            <td class="num nowrap">
+              <%= action_button "Run now", solid_ops.run_recurring_task_path(task.key), confirm: "Run #{task.key} now?" %>
+              <% if !task.static? && dynamic_tasks_available? %><%= action_button "Remove", solid_ops.recurring_task_path(task.key), method: :delete, confirm: "Remove #{task.key}?", tone: "danger" %><% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table></div>
+  <% else %><p class="empty">No recurring tasks. Add them to config/recurring.yml, or below.</p><% end %>
+</div>
 <% if dynamic_tasks_available? && permitted_change?(solid_ops.recurring_tasks_path) %>
   <section>
     <h2>Add a task</h2>

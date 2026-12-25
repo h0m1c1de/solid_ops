@@ -1,40 +1,77 @@
-<%= page_title "Overview" do %><%= render "solid_ops/shared/time_window" %><% end %>
-<% if @backlog %>
-  <% if @health_failures.any? %>
-    <p class="notice alert">
-      <% if @health_failures.include?("worker") %>No live worker, so jobs are not being processed. <% end %>
-      <% if @health_failures.include?("dispatcher") %>No live dispatcher, so scheduled jobs will not start. <% end %>
-      <% if @health_failures.include?("latency") %>The oldest ready job has waited longer than your limit. <% end %>
-      <%= link_to "See processes", solid_ops.processes_path %>
-    </p>
+<% count = @attention&.items&.size.to_i %>
+<% content_for(:title, count.positive? ? "#{count} to look at" : "Overview") %>
+<div id="now" data-live>
+  <header class="head">
+    <div>
+      <h1><%= if @lanes.nil? then @database_down ? "The queue database does not answer" : "Overview"
+              elsif count.zero? then "All clear"
+              else "#{%w[Zero One Two Three Four Five Six Seven Eight Nine].fetch(count, count)} #{count == 1 ? "thing needs" : "things need"} you" end %></h1>
+      <% if @lanes %>
+        <p><%= pluralize(number_with_delimiter(@lanes.total(:ready)), "job") %> waiting, <%= @lanes.running.size %> running<%= " on #{pluralize(@threads, "thread")}" if @threads.positive? %>,
+          <%= number_with_delimiter(@lanes.total(:scheduled)) %> scheduled, <%= number_with_delimiter(@lanes.total(:failed)) %> failed</p>
+      <% end %>
+    </div>
+  </header>
+  <% if count.positive? %>
+    <ul class="needs">
+      <% @attention.items.each_with_index do |item, index| %>
+        <li>
+          <span class="figure <%= item.tone %>"><%= item.figure %></span>
+          <div><strong><%= item.title %></strong><p><%= item.detail %></p></div>
+          <% tone = "primary" if index.zero? %>
+          <div class="actions"><%= item.change? ? action_button(item.label, item.path, method: item.verb, params: item.params, tone: tone) : link_to(item.label, item.path, class: ["button", tone]) %></div>
+        </li>
+      <% end %>
+    </ul>
+  <% elsif @lanes %>
+    <p class="calm"><%= @lanes.total(:failed).positive? ? safe_join(["Nothing new is going wrong. ", link_to("#{number_with_delimiter(@lanes.total(:failed))} older failures", solid_ops.errors_jobs_path), " are still in Errors."]) : "Every queue is moving and nothing has failed." %></p>
   <% end %>
-  <dl class="stats">
-    <% { "Ready" => "ready", "Running" => "claimed", "Scheduled" => "scheduled", "Blocked" => "blocked", "Failed" => "failed" }.each do |label, state| %>
-      <%= stat label, number_with_delimiter(@backlog[state]), href: solid_ops.jobs_path(state: state), tone: ("bad" if state == "failed" && @backlog[state].positive?) %>
-    <% end %>
-    <%= stat "Oldest ready job", format_duration(@latency * 1000) %>
-  </dl>
-<% end %>
-<div class="columns">
-  <section><h2>Jobs run</h2><%= render "solid_ops/shared/chart", title: "Jobs run", points: @runs %></section>
-  <section><h2>Jobs raising an error</h2><%= render "solid_ops/shared/chart", title: "Jobs raising an error", points: @failures, tone: "failures" %></section>
+  <% if @lanes %>
+    <section><%= render "solid_ops/shared/lanes", lanes: @lanes, title: "Queues right now" %></section>
+  <% end %>
 </div>
-<section>
-  <h2>Activity by type</h2>
-  <% if @stats.any? %>
-    <div class="scroll"><table>
-      <thead><tr><th>Event</th><th class="num">Count</th><th class="num">Average</th><th class="num">Slowest</th></tr></thead>
-      <tbody>
-        <% @stats.sort.each do |type, row| %>
-          <tr>
-            <td><%= link_to type, solid_ops.events_path(event_type: type) %></td>
-            <td class="num"><%= number_with_delimiter(row.event_count) %></td>
-            <td class="num"><%= format_duration(row.avg_duration) %></td>
-            <td class="num"><%= format_duration(row.max_duration) %></td>
-          </tr>
-        <% end %>
-      </tbody>
-    </table></div>
-  <% else %><p class="empty">Nothing recorded in this window. Enqueue a job or read from the cache to see it here.</p><% end %>
-</section>
-<% SolidOps.extensions.dashboard_panels.each do |partial| %><section><%= render partial %></section><% end %>
+<% if @stats %>
+  <section>
+    <div class="head sub"><h2>Jobs run</h2><%= render "solid_ops/shared/time_window" %></div>
+    <%= render "solid_ops/shared/chart", title: "Jobs run", points: @runs, failed: @failures %>
+  </section>
+  <div class="columns">
+    <% if solid_cache_available? %>
+      <section class="fact">
+        <% reads = @stats["cache.read"]&.event_count.to_i %>
+        <% if reads.positive? %>
+          <% rate = (@hits * 100.0 / reads).round(1) %>
+          <p><strong><%= rate %>%</strong> of cache reads found their entry</p>
+          <meter min="0" max="100" value="<%= rate %>"></meter>
+          <p class="muted"><%= pluralize(number_with_delimiter(reads), "read") %>. <%= link_to "Open the cache", solid_ops.dashboard_cache_path %></p>
+        <% else %><p><strong>0</strong> cache reads</p><% end %>
+      </section>
+    <% end %>
+    <% if solid_cable_available? %>
+      <section class="fact">
+        <% broadcasts = @stats["cable.broadcast"]&.event_count.to_i %>
+        <p><strong><%= number_with_delimiter(broadcasts) %></strong> cable <%= "broadcast".pluralize(broadcasts) %></p>
+        <p class="muted"><%= link_to "Open cable activity", solid_ops.dashboard_cable_path %></p>
+      </section>
+    <% end %>
+  </div>
+  <section>
+    <h2>Activity by type</h2>
+    <% if @stats.any? %>
+      <div class="scroll"><table>
+        <thead><tr><th>Event</th><th class="num">Count</th><th class="num">Average</th><th class="num">Slowest</th></tr></thead>
+        <tbody>
+          <% @stats.sort.each do |type, row| %>
+            <tr>
+              <td><%= link_to type, solid_ops.events_path(event_type: type) %></td>
+              <td class="num"><%= number_with_delimiter(row.event_count) %></td>
+              <td class="num"><%= format_duration(row.avg_duration) %></td>
+              <td class="num"><%= format_duration(row.max_duration) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table></div>
+    <% else %><p class="empty">Nothing recorded in this window. Enqueue a job or read from the cache to see it here.</p><% end %>
+  </section>
+  <% SolidOps.extensions.dashboard_panels.each do |partial| %><section><%= render partial %></section><% end %>
+<% end %>

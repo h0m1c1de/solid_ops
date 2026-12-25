@@ -1,23 +1,35 @@
 <%
+  # points: [time, count], oldest first. failed: the part of each count that failed, drawn on top.
+  failed = local_assigns[:failed]&.map(&:last) || []
   peak = [points.map(&:last).max, 1].max
   slot = 600.0 / points.size
   total = points.sum(&:last)
+  summary = "#{title}: #{number_with_delimiter(total)} in total, peak #{number_with_delimiter(peak)}"
+  summary += ", #{number_with_delimiter(failed.sum)} failed" if failed.any?
 %>
 <figure class="chart <%= local_assigns[:tone] %>">
-  <svg viewBox="0 0 600 100" preserveAspectRatio="none" role="img" aria-label="<%= title %>: <%= number_with_delimiter(total) %> in total, peak <%= number_with_delimiter(peak) %>">
+  <svg viewBox="0 0 600 100" preserveAspectRatio="none" role="img" aria-label="<%= summary %>">
     <% points.each_with_index do |(time, value), index| %>
-      <% height = value.zero? ? 0 : [value * 96.0 / peak, 2].max %>
-      <g>
-        <title><%= time.strftime("%b %-d %H:%M:%S") %>: <%= number_with_delimiter(value) %></title>
+      <%
+        height = value.zero? ? 0 : [value * 96.0 / peak, 2].max
+        bad = failed[index].to_i
+        bad_height = bad.zero? ? 0 : [height * bad / value.to_f, 2].max.clamp(0, height)
+        left = ((index * slot) + (slot * 0.08)).round(2)
+        width = (slot * 0.84).round(2)
+        about = "#{time.strftime("%b %-d %H:%M")}: #{number_with_delimiter(value)}#{" run, #{number_with_delimiter(bad)} failed" if failed.any?}"
+      %>
+      <g data-about="<%= about %>">
+        <title><%= about %></title>
         <rect class="hit" x="<%= (index * slot).round(2) %>" y="0" width="<%= slot.round(2) %>" height="100" />
-        <rect class="bar" x="<%= ((index * slot) + (slot * 0.12)).round(2) %>" y="<%= (100 - height).round(2) %>" width="<%= (slot * 0.76).round(2) %>" height="<%= height.round(2) %>" />
+        <rect class="bar" x="<%= left %>" y="<%= (100 - height).round(2) %>" width="<%= width %>" height="<%= height.round(2) %>" />
+        <% if bad.positive? %><rect class="bar failed" x="<%= left %>" y="<%= (100 - height).round(2) %>" width="<%= width %>" height="<%= bad_height.round(2) %>" /><% end %>
       </g>
     <% end %>
     <line x1="0" x2="600" y1="100" y2="100" />
   </svg>
   <figcaption>
     <span><%= points.first.first.strftime("%b %-d %H:%M") %></span>
-    <span>Peak <%= number_with_delimiter(total.zero? ? 0 : peak) %> per bar</span>
+    <output><% if failed.any? %><span class="key"></span>Finished <span class="key failed"></span>Failed<% else %>Peak <%= number_with_delimiter(total.zero? ? 0 : peak) %> per bar<% end %></output>
     <span>Now</span>
   </figcaption>
 </figure>

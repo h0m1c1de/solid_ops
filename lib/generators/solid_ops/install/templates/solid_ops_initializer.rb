@@ -41,4 +41,10 @@ SolidOps.configure do |config|
 
   # Fail the /solid_ops/health probe when a ready job has waited longer than this.
   # config.health_max_latency = 5.minutes
+
+  # An open dashboard page updates itself this often, in seconds. nil turns it off.
+  # config.live_interval = 5
+
+  # The errors page shows the lines of your code around the one that failed.
+  # config.show_source = true
 end
