@@ -19,9 +19,10 @@ module SolidOps
 
       # Failures in equal slots of time from the first one until now, as [time, count].
       def timeline(slots: 48)
-        step = [(Time.current - first_failed_at) / slots, 1].max
-        counts = failed_at.map { |time| ((time - first_failed_at) / step).floor.clamp(0, slots - 1) }.tally
-        Array.new(slots) { |slot| [first_failed_at + (slot * step), counts.fetch(slot, 0)] }
+        first = first_failed_at
+        step = [(Time.current - first) / slots, 1].max
+        counts = failed_at.map { |time| ((time - first) / step).floor.clamp(0, slots - 1) }.tally
+        Array.new(slots) { |slot| [first + (slot * step), counts.fetch(slot, 0)] }
       end
     end
 

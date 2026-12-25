@@ -29,6 +29,14 @@ RSpec.describe SolidOps::ErrorGroups do
     expect(groups.first.timeline(slots: 4).map(&:last)).to eq([1, 0, 0, 1])
   end
 
+  it "looks for the first failure once, however many there are" do
+    times = groups.first.failed_at
+    allow(times).to receive(:min).and_call_original
+    groups.first.timeline
+
+    expect(times).to have_received(:min).once
+  end
+
   it "finds the jobs of a group" do
     expect(described_class.new.job_ids_for(groups.first.fingerprint)).to match_array(SolidQueue::Job.first(2).map(&:id))
   end

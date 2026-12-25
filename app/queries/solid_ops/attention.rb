@@ -6,6 +6,7 @@ module SolidOps
     RECENT = 1.hour
     SAMPLE_SIZE = 1_000
     PER_KIND = 3
+    TONES = %w[bad run hold].freeze
 
     # tone: bad (something failed), run (a job in progress) or hold (jobs that wait).
     # verb: :get draws a link, anything else a button that sends the params.
@@ -28,7 +29,7 @@ module SolidOps
     end
 
     def items
-      @items ||= [*health, *errors, *slow, *paused, *extensions]
+      @items ||= [*health, *errors, *extensions, *slow, *paused].sort_by.with_index { |item, index| [TONES.index(item.tone) || TONES.size, index] }
     end
 
     private

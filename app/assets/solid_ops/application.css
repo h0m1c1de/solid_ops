@@ -83,8 +83,8 @@
 .so .needs li { display: grid; grid-template-columns: 5.75rem minmax(0, 1fr) auto; gap: 1.25rem; align-items: center; border-bottom: 1px solid var(--line); padding: 0.75rem 0; }
 .so .needs strong { font-size: 1.0625rem; font-weight: 680; overflow-wrap: anywhere; }
 .so .needs p { color: var(--muted); }
-.so .figure { min-height: 3.25rem; display: grid; place-items: center; text-align: center; font-size: 1.375rem; line-height: 1.1; font-weight: 760; background: var(--red); color: var(--on-red); }
-.so .figure.run { font-size: 1.1875rem; background: var(--yellow); color: var(--on-yellow); }
+.so .figure { min-height: 3.25rem; padding: 0.25rem 0.375rem; display: grid; place-items: center; text-align: center; font-size: 1.25rem; line-height: 1.1; font-weight: 760; background: var(--red); color: var(--on-red); }
+.so .figure.run { background: var(--yellow); color: var(--on-yellow); }
 .so .figure.hold { background: var(--soft); color: var(--ink); border: 2px dashed var(--ink); }
 
 /* Queues: waiting blocks line up at a gate, running jobs stand behind it */
@@ -135,10 +135,10 @@
 .so .overrun { display: block; width: 100%; height: 1.75rem; margin: 0.5rem 0 0.25rem; }
 .so .overrun rect { fill: var(--yellow); }
 .so .overrun line { stroke: #161615; stroke-width: 3px; vector-effect: non-scaling-stroke; }
-.so meter { appearance: none; -webkit-appearance: none; width: 8rem; height: 0.75rem; vertical-align: middle; border: 0; border-radius: 0; background: var(--soft); outline: 1px solid var(--line); }
-.so meter::-webkit-meter-inner-element { display: block; height: 100%; }
-.so meter::-webkit-meter-bar { height: 100%; border: 0; border-radius: 0; background: var(--soft); }
-.so meter::-webkit-meter-optimum-value { background: var(--fill); border-radius: 0; }
+.so meter { appearance: none; -webkit-appearance: none; width: 8rem; height: 0.75rem; margin-right: 0.375rem; vertical-align: middle; border: 0; border-radius: 0; background: var(--soft); outline: 1px solid var(--line); }
+.so meter::-webkit-meter-inner-element { display: grid; grid-template-rows: [line-start] 1fr [line-end]; height: 100%; }
+.so meter::-webkit-meter-bar { height: 0.75rem; border: 0; border-radius: 0; background: var(--soft); }
+.so meter::-webkit-meter-optimum-value { height: 0.75rem; background: var(--fill); border-radius: 0; }
 .so meter::-moz-meter-bar { background: var(--fill); border-radius: 0; }
 .so .threads { display: inline-flex; flex-wrap: wrap; gap: 3px; max-width: 11rem; vertical-align: middle; margin-right: 0.375rem; }
 .so .threads i { width: 0.875rem; height: 0.875rem; border: 1.5px solid var(--muted); }
@@ -155,8 +155,9 @@
 .so th[aria-sort="descending"] button::after { content: " \2193"; }
 .so td { padding: 0.5625rem 1rem 0.5625rem 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .so :is(th, td):last-child { padding-right: 0; }
+.so .tabs + :is(.scroll, [data-live]) > :is(table, .scroll:first-child > table) { border-top: 0; }
 .so tbody tr:hover, .so tr[aria-current] { background: var(--soft); }
-.so td.wide { max-width: 26rem; overflow-wrap: anywhere; }
+.so td.wide { min-width: 11rem; max-width: 26rem; overflow-wrap: anywhere; }
 .so td .more { display: block; color: var(--muted); }
 .so table.jobs { table-layout: fixed; }
 .so table.jobs th:nth-last-child(4) { width: auto; }
@@ -164,7 +165,7 @@
 .so table.jobs th:nth-last-child(2) { width: 7.5rem; }
 .so table.jobs th:last-child { width: 8.5rem; }
 .so table.jobs .pick { width: 2.25rem; }
-.so table.jobs td.wide { max-width: none; }
+.so table.jobs td.wide { min-width: 0; max-width: none; }
 .so table.jobs td.wide > a { font-weight: 660; text-decoration: none; }
 .so table.jobs td.wide > a:hover { text-decoration: underline; }
 .so table.jobs .more { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; }
@@ -191,7 +192,9 @@
 .so label :is(input, select) { font-size: 0.9375rem; color: var(--ink); }
 .so .filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; margin-bottom: 1.25rem; }
 .so p + .filters { margin-top: 0.875rem; }
-.so .filters > a, .so .quiet { align-self: center; }
+.so .filters > a { line-height: 2.625rem; }
+.so .filters .button { min-height: 2.625rem; }
+.so .quiet { align-self: center; }
 .so .find { display: flex; flex-wrap: wrap; gap: 0.625rem; margin: 1rem 0; }
 .so .find input[type="search"] { flex: 1 1 17rem; font-size: 1.0625rem; }
 .so .find > * { min-height: 2.875rem; }

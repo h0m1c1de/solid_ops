@@ -69,10 +69,12 @@ RSpec.describe "What needs attention", type: :request do
     travel_to(11.minutes.from_now) { expect(titles).to include("ReportJob is running far longer than usual") }
   end
 
-  it "adds what extensions report" do
+  it "adds what extensions report, failures first" do
     keep_healthy
+    create_job(queue_name: "mailers")
+    SolidQueue::Pause.create!(queue_name: "mailers")
     SolidOps.extensions.attention { |view| [{ tone: "bad", figure: "1", title: "Disk full", label: "Open", path: view.solid_ops.root_path }] }
 
-    expect(titles).to eq(["Disk full"])
+    expect(titles).to eq(["Disk full", "The mailers queue is paused with jobs waiting"])
   end
 end
