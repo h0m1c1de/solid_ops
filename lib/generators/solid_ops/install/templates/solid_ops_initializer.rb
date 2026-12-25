@@ -25,6 +25,10 @@ SolidOps.configure do |config|
   # Actor resolver — called with the Rack request to extract actor/user ID.
   # config.actor_resolver = ->(request) { request.env["warden"]&.user&.id }
 
+  # CurrentAttributes classes whose values a job keeps from where it was enqueued.
+  # They are stored with the job, so keep secrets out of them.
+  # config.current_attributes = ["Current"]
+
   # Authentication check: return true to allow access, false to deny.
   # Without it the dashboard answers 401 everywhere except development and test.
   # config.auth_check = ->(controller) { controller.current_user&.admin? }

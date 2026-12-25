@@ -50,7 +50,8 @@ The dashboard works immediately — enqueue a job, write to cache, or broadcast 
 **Job Features**:
 - [Unique jobs](#unique-jobs)
 - [Status and progress](#status-and-progress)
-- [Sidekiq migration kit](#moving-from-sidekiq)
+- [Current attributes](#current-attributes) inside jobs
+- [Sidekiq migration kit](#moving-from-sidekiq) and a [step by step guide](docs/switching_from_sidekiq.md)
 
 **Cache Management** (Solid Cache):
 - Browse and search cache entries
@@ -230,7 +231,19 @@ status.percent # 0 to 100, or nil without a total
 
 Each `progress.at` is one database write, so report every hundred rows rather than every row in a tight loop.
 
+### Current attributes
+
+Solid Queue runs a job without the `Current` values of the request that enqueued it. Name the classes to carry over, and each job, retries included, sees the values again:
+
+```ruby
+SolidOps.configure { |config| config.current_attributes = ["Current"] }
+```
+
+The values are stored with the job, so they must be types that Active Job can serialize, and not secrets. Records are stored as references.
+
 ### Moving from Sidekiq
+
+[Switching from Sidekiq](docs/switching_from_sidekiq.md) goes through the whole move, one step at a time.
 
 List what has to change, with file, line and replacement:
 
