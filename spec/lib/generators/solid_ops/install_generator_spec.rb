@@ -255,12 +255,21 @@ RSpec.describe SolidOps::Generators::InstallGenerator, type: :generator do
       expect(content.scan("queue_adapter").count).to eq(1)
     end
 
-    it "configures both development and test" do
+    it "keeps the test adapter in test, so assert_enqueued_jobs works" do
       run_generator(%w[--queue])
-      %w[development test].each do |env|
-        content = File.read(File.join(tmpdir, "config", "environments", "#{env}.rb"))
-        expect(content).to include("queue_adapter"), "Expected #{env}.rb to include queue_adapter"
-      end
+      content = File.read(File.join(tmpdir, "config", "environments", "test.rb"))
+      expect(content).to include("config.active_job.queue_adapter = :test", "config.solid_queue.connects_to")
+    end
+
+    it "leaves an adapter that is already set alone and says so" do
+      path = File.join(tmpdir, "config", "environments", "development.rb")
+      File.write(path, "Rails.application.configure do\n  config.active_job.queue_adapter = :sidekiq\nend\n")
+
+      generator = run_generator(%w[--queue])
+
+      expect(generator).to receive(:say).with(/development\.rb already sets a queue_adapter/, :yellow)
+      generator.send(:configure_environment, "development")
+      expect(File.read(path)).to include("queue_adapter = :sidekiq")
     end
   end
 

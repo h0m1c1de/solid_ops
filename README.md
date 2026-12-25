@@ -238,19 +238,27 @@ List what has to change, with file, line and replacement:
 bin/rails solid_ops:sidekiq_scan
 ```
 
-`SolidOps::SidekiqCompat` adds `perform_async`, `perform_in`, `perform_at`, `perform_bulk`, `perform_inline`, `jid` and the `queue` and `retry` options of `sidekiq_options`, so call sites can stay as they are:
+`SolidOps::SidekiqCompat` lets call sites stay as they are:
 
 ```ruby
 class ReportJob < ApplicationJob
   include SolidOps::SidekiqCompat
   sidekiq_options queue: "reports", retry: 5
 
+  sidekiq_retry_in { |count, error| 10 * (count + 1) }
+  sidekiq_retries_exhausted { |job, error| Alert.raise_for(job["args"], error) }
+
   def perform(id)
   end
 end
 ```
 
-It raises on options that it cannot honor instead of ignoring them. Jobs already in Redis stay there: run both systems until the Sidekiq queues and retries are empty.
+* Calls: `perform_async`, `perform_in`, `perform_at`, `perform_bulk`, `perform_inline`, `perform_sync`, and `set(queue:, wait:, wait_until:, priority:)` before any of them.
+* Options: `queue`, `retry`, `dead` and `backtrace`. It raises on any other option instead of ignoring it.
+* Retries: 25 without a `retry` option, with Sidekiq's waits.
+* Arguments: symbols become strings, as in Sidekiq.
+
+Jobs already in Redis stay there: run both systems until the Sidekiq queues and retries are empty. A class with `SolidOps::SidekiqCompat` still runs in a Sidekiq process.
 
 ## Health probe
 

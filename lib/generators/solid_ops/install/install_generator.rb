@@ -266,8 +266,14 @@ module SolidOps
         content = File.read(env_file)
         configs = []
 
-        # Set Solid Queue as the Active Job backend
-        configs << "  config.active_job.queue_adapter = :solid_queue" if @install_queue && !content.include?("queue_adapter")
+        # Tests keep the test adapter, because assert_enqueued_jobs, have_enqueued_job
+        # and assert_enqueued_emails raise with any other.
+        adapter = env_name == "test" ? ":test" : ":solid_queue"
+        if @install_queue && !content.include?("queue_adapter")
+          configs << "  config.active_job.queue_adapter = #{adapter}"
+        elsif @install_queue && content.match?(/^\s*config\.active_job\.queue_adapter\s*=\s*(?!#{adapter}\b)/)
+          say "  ⚠ config/environments/#{env_name}.rb already sets a queue_adapter. Change it to #{adapter} when you are ready.", :yellow
+        end
 
         # Set Solid Cache as the cache store
         configs << "  config.cache_store = :solid_cache_store" if @install_cache && !content.include?("solid_cache_store")
