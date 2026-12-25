@@ -1,5 +1,25 @@
 ## [Unreleased]
 
+These come from moving a sample shop with 12 Sidekiq workers to Solid Queue.
+
+### Changed
+
+- `SolidOps::SidekiqCompat` retries a job 25 times when it has no `retry` option, as Sidekiq does. In 1.0.0 it was not retried at all. Set `sidekiq_options retry: false` to keep that
+- `perform_async`, `perform_in`, `perform_bulk` and `perform_inline` turn symbols and symbol keys in their arguments into strings, as Sidekiq does. `perform_later` does not
+- `perform_inline` raises the error of a failed job instead of enqueuing a retry
+
+### Added
+
+- `SolidOps::SidekiqCompat` supports `sidekiq_retry_in`, `sidekiq_retries_exhausted`, `perform_sync`, `set(...)` followed by any `perform_` method, and the options `dead` and `backtrace`
+- `bin/rails solid_ops:sidekiq_scan` finds middleware classes, Current attributes, test helpers, process files and every other mention of Sidekiq
+
+### Fixed
+
+- A Sidekiq process can run the jobs left in Redis for a class that includes `SolidOps::SidekiqCompat`. In 1.0.0 they failed with "undefined method jid="
+- `sidekiq_options retry: false` was ignored when a parent class retried
+- `SolidOps::SidekiqCompat` retried errors that `ApplicationJob` discards with `discard_on`
+- The installer set Solid Queue as the adapter of the test environment, which made `assert_enqueued_jobs`, `have_enqueued_job` and `assert_enqueued_emails` raise. It now sets the test adapter. If you installed 1.0.0 or earlier, change `queue_adapter` to `:test` in `config/environments/test.rb`
+
 ## [1.0.0] - 2026-12-24
 
 The same code as 1.0.0.rc1. Everything new since 0.2.1 is listed under 1.0.0.rc1 below.
