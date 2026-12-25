@@ -2,14 +2,14 @@
 
 This guide was written while moving a sample shop from Sidekiq 7.3 to Solid Queue 1.7 on Rails 8.1 and PostgreSQL. The shop had 12 workers and used sidekiq-cron, sidekiq-unique-jobs, sidekiq-batch and sidekiq-status. The same script enqueued the same work before and after the move, and the results matched: the same orders paid, the same jobs failed, after the same number of attempts.
 
-You need a version of solid_ops later than 1.0.0. That version had gaps which the move uncovered; the [changelog](../CHANGELOG.md) lists them.
+You need solid_ops 1.1.0 or later. The move uncovered gaps in 1.0.0; the [changelog](../CHANGELOG.md) lists them.
 
 The plan is to run both systems side by side, move one class at a time, let Redis run empty, and only then remove Sidekiq.
 
 ## 1. Install next to Sidekiq
 
 ```bash
-bundle add solid_ops
+bundle add solid_ops --version ">= 1.1"
 bin/rails generate solid_ops:install --queue
 ```
 
