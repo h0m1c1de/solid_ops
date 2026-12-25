@@ -82,6 +82,43 @@ RSpec.describe SolidOps::DashboardController, type: :request do
     end
   end
 
+  describe "activity totals" do
+    def record(type, name, duration_ms, metadata = {})
+      SolidOps::Event.create!(event_type: type, name: name, duration_ms: duration_ms, occurred_at: 5.minutes.ago, metadata: metadata)
+    end
+
+    def stats
+      Nokogiri::HTML(response.body).css("dl.stats dt").to_h { |term| [term.text.strip, term.next_element.text.strip] }
+    end
+
+    it "counts jobs and their errors" do
+      record("job.enqueue", "AJob", 1)
+      record("job.perform", "AJob", 100)
+      record("job.perform", "BJob", 300, { exception: "RuntimeError" })
+      get "/solid_ops/dashboard/jobs"
+
+      expect(stats).to include("Enqueued" => "1", "Run" => "2", "Raised an error" => "1", "Average run" => "200.0ms")
+    end
+
+    it "counts cache operations" do
+      record("cache.read", "a", 1, { hit: true })
+      record("cache.read", "a", 1, { hit: false })
+      record("cache.write", "a", 1)
+      get "/solid_ops/dashboard/cache"
+
+      expect(stats).to include("Hit rate" => "50.0%", "Reads" => "2", "Misses" => "1", "Writes" => "1", "Deletes" => "0")
+    end
+
+    it "asks for the busiest names once" do
+      record("cable.broadcast", "chat", 1)
+      queries = []
+      callback = ->(event) { queries << event.payload[:sql] }
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { get "/solid_ops/dashboard/cable" }
+
+      expect(queries.grep(/GROUP BY .*name/).size).to eq(1)
+    end
+  end
+
   describe "time_window" do
     it "defaults to 1h" do
       get "/solid_ops/dashboard"

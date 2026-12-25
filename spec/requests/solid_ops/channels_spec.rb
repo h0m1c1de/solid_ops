@@ -33,6 +33,16 @@ RSpec.describe "SolidOps::ChannelsController", type: :request do
     end
   end
 
+  describe "GET /solid_ops/channels/:id with several channels" do
+    it "shows only its own messages" do
+      broadcast("OtherChannel", "not this one")
+      get "/solid_ops/channels/ChatChannel"
+
+      expect(response.body).to include("speak")
+      expect(response.body).not_to include("not this one")
+    end
+  end
+
   describe "POST /solid_ops/channels/trim" do
     it "trims old messages and redirects" do
       old_msg = broadcast("OldChan", "old").tap { |msg| msg.update_columns(created_at: 2.hours.ago) }

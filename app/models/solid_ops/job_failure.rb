@@ -26,7 +26,7 @@ module SolidOps
     end
 
     def self.purge!(before:)
-      where("failed_at < ?", before).delete_all
+      BatchDelete.call(where("failed_at < ?", before))
     end
   end
 end

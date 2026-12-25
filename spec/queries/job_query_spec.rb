@@ -43,4 +43,17 @@ RSpec.describe SolidOps::JobQuery do
     expect(matching(q: "Rare")).to eq([job])
     expect(matching(q: job.active_job_id)).to eq([job])
   end
+
+  it "finds a job id that only appears in arguments" do
+    id = SecureRandom.uuid
+    job = create_job(args: [id])
+
+    expect(matching(q: id)).to eq([job])
+  end
+
+  it "does not scan the table for a job id" do
+    job = create_job
+
+    expect(described_class.new(q: " #{job.active_job_id} ").scope.to_sql).not_to include("LIKE")
+  end
 end

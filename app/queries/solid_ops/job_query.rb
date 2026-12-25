@@ -6,6 +6,7 @@ module SolidOps
     STATES = %w[ready scheduled claimed blocked failed finished].freeze
     PERIODS = { "1h" => 1.hour, "24h" => 24.hours, "7d" => 7.days }.freeze
     FILTERS = %i[state queue job_class error period q].freeze
+    UUID = /\A\h{8}(-\h{4}){3}-\h{12}\z/
 
     attr_reader :filters
 
@@ -46,6 +47,10 @@ module SolidOps
     end
 
     def by_text(scope)
+      # A job id has an index; free text has to read every job.
+      job_id = filters[:q].strip
+      return scope.where(active_job_id: job_id) if UUID.match?(job_id) && SolidQueue::Job.exists?(active_job_id: job_id)
+
       pattern = "%#{like(filters[:q])}%"
       scope.where("class_name LIKE :p ESCAPE '!' OR active_job_id LIKE :p ESCAPE '!' OR arguments LIKE :p ESCAPE '!'", p: pattern)
     end

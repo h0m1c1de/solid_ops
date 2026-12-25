@@ -22,7 +22,7 @@ module SolidOps
       end
 
       def purge_expired!
-        where("expires_at <= ?", Time.current).delete_all
+        BatchDelete.call(where("expires_at <= ?", Time.current))
       end
     end
   end

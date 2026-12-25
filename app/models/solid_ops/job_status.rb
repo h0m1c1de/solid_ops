@@ -21,7 +21,7 @@ module SolidOps
     end
 
     def self.purge!(before:)
-      where("updated_at < ?", before).delete_all
+      BatchDelete.call(where("updated_at < ?", before))
     end
 
     # Whole number from 0 to 100, or nil when the job never reported a total.

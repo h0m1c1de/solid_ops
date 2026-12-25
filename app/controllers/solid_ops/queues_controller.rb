@@ -7,7 +7,6 @@ module SolidOps
     def index
       @queues = queue_stats
       @paused_queues = SolidQueue::Pause.all.map(&:queue_name)
-      @total_jobs = SolidQueue::Job.count
       @ready_count = SolidQueue::ReadyExecution.count
       @scheduled_count = SolidQueue::ScheduledExecution.count
       @claimed_count = SolidQueue::ClaimedExecution.count
@@ -19,9 +18,9 @@ module SolidOps
     def show
       @queue_name = params[:id]
       @paused = SolidQueue::Pause.exists?(queue_name: @queue_name)
-      @jobs = paginate(SolidQueue::Job.where(queue_name: @queue_name).includes(*JOB_EXECUTIONS).order(created_at: :desc))
+      @jobs = paginate(SolidQueue::Job.where(queue_name: @queue_name).includes(*JOB_EXECUTIONS).order(id: :desc))
       @ready_count = SolidQueue::ReadyExecution.where(queue_name: @queue_name).count
-      @scheduled_count = SolidQueue::ScheduledExecution.joins(:job).where(solid_queue_jobs: { queue_name: @queue_name }).count
+      @scheduled_count = SolidQueue::ScheduledExecution.where(queue_name: @queue_name).count
       @claimed_count = SolidQueue::ClaimedExecution.joins(:job).where(solid_queue_jobs: { queue_name: @queue_name }).count
       @failed_count = SolidQueue::FailedExecution.joins(:job).where(solid_queue_jobs: { queue_name: @queue_name }).count
     end
@@ -54,9 +53,7 @@ module SolidOps
       failed_counts = SolidQueue::FailedExecution.joins(:job)
                                                  .where(solid_queue_jobs: { queue_name: queue_names })
                                                  .group("solid_queue_jobs.queue_name").count
-      scheduled_counts = SolidQueue::ScheduledExecution.joins(:job)
-                                                       .where(solid_queue_jobs: { queue_name: queue_names })
-                                                       .group("solid_queue_jobs.queue_name").count
+      scheduled_counts = SolidQueue::ScheduledExecution.where(queue_name: queue_names).group(:queue_name).count
       claimed_counts = SolidQueue::ClaimedExecution.joins(:job)
                                                    .where(solid_queue_jobs: { queue_name: queue_names })
                                                    .group("solid_queue_jobs.queue_name").count

@@ -35,16 +35,20 @@ module SolidOps
       render plain: "You are not allowed to make this change.", status: :forbidden
     end
 
-    # Server-side pagination helper — returns the paginated scope
+    # Server-side pagination helper — returns the records of the page, loaded, so
+    # that a view asking any? does not run the query again,
     # and sets @current_page, @total_pages, @total_count, @per_page
     def paginate(scope, per_page: 25)
       @per_page     = per_page
-      @total_count  = scope.limit(COUNT_CAP + 1).count
+      # With several columns selected, Rails counts only rows where the last is set.
+      @total_count  = scope.unscope(:select).limit(COUNT_CAP + 1).count
       @count_capped = @total_count > COUNT_CAP
       @total_count  = COUNT_CAP if @count_capped
       @total_pages  = [(@total_count.to_f / @per_page).ceil, 1].max
       @current_page = params[:page].to_i.clamp(1, @total_pages)
-      scope.offset((@current_page - 1) * @per_page).limit(@per_page)
+      return scope.none if @total_count.zero?
+
+      scope.offset((@current_page - 1) * @per_page).limit(@per_page).load
     end
 
     def solid_queue_available?

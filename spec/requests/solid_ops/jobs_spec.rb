@@ -97,42 +97,50 @@ RSpec.describe "SolidOps::JobsController", type: :request do
     end
   end
 
-  describe "POST /solid_ops/jobs/retry_all" do
-    before do
-      SolidQueue::FailedExecution.create!(job: job, error: "err", created_at: Time.current)
-    end
+  describe "changing every failed job" do
+    let!(:failed) { Array.new(2) { create_job(state: "failed") } }
 
-    it "retries all failed jobs in batches and redirects" do
-      allow_any_instance_of(SolidQueue::FailedExecution).to receive(:retry)
+    it "retries them all" do
       post "/solid_ops/jobs/retry_all"
+
       expect(response).to redirect_to("/solid_ops/jobs/failed")
-      expect(flash[:notice]).to match(/failed jobs queued for retry/)
-    end
-  end
-
-  describe "POST /solid_ops/jobs/discard_all" do
-    before do
-      SolidQueue::FailedExecution.create!(job: job, error: "err", created_at: Time.current)
+      expect(flash[:notice]).to eq("2 failed jobs queued for retry.")
+      expect(failed.map(&:reload)).to all(be_ready)
     end
 
-    it "discards all failed jobs and redirects" do
-      allow(SolidQueue::FailedExecution).to receive(:discard_all_in_batches)
+    it "discards them all" do
       post "/solid_ops/jobs/discard_all"
-      expect(response).to redirect_to("/solid_ops/jobs/failed")
-      expect(flash[:notice]).to match(/failed jobs discarded/)
+
+      expect(flash[:notice]).to eq("2 failed jobs discarded.")
+      expect(SolidQueue::Job.where(id: failed)).to be_empty
+    end
+
+    it "says when there are more than one request can change" do
+      stub_const("SolidOps::BulkJobAction::LIMIT", 1)
+      post "/solid_ops/jobs/retry_all"
+
+      expect(flash[:notice]).to eq("1 failed jobs queued for retry. More remain, so run it again.")
     end
   end
 
   describe "POST /solid_ops/jobs/clear_finished" do
-    before do
-      job.update!(finished_at: 1.hour.ago)
+    before { [2.days, 1.hour].each { |age| create_job(state: "finished", finished_at: age.ago) } }
+
+    it "deletes and counts only jobs that are past the retention period" do
+      post "/solid_ops/jobs/clear_finished"
+
+      expect(response).to redirect_to("/solid_ops/queues")
+      expect(flash[:notice]).to eq("1 finished jobs cleared.")
+      expect(SolidQueue::Job.finished.count).to eq(1)
     end
 
-    it "clears finished jobs and redirects" do
-      allow(SolidQueue::Job).to receive(:clear_finished_in_batches)
+    it "says when more remain" do
+      create_job(state: "finished", finished_at: 2.days.ago)
+      stub_const("SolidOps::BatchDelete::BATCH_SIZE", 1)
+      stub_const("SolidOps::BulkJobAction::TIME_LIMIT", 0)
       post "/solid_ops/jobs/clear_finished"
-      expect(response).to redirect_to("/solid_ops/queues")
-      expect(flash[:notice]).to match(/finished jobs cleared/)
+
+      expect(flash[:notice]).to eq("1 finished jobs cleared. More remain, so run it again.")
     end
   end
 
