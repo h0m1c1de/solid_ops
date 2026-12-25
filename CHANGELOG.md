@@ -1,12 +1,19 @@
 ## [Unreleased]
 
-These come from moving a sample shop with 12 Sidekiq workers to Solid Queue.
+## [1.1.0] - 2026-12-25
+
+A real switch from Sidekiq and a load test with 3.8 million jobs and 6 million events led to this version. There is no new migration.
+
+**Check this first:** a class that includes `SolidOps::SidekiqCompat` and sets no `retry` option now retries 25 times, as in Sidekiq. In 1.0.0 it did not retry at all. Set `sidekiq_options retry: false` where a job must not run twice.
 
 ### Changed
 
-- `SolidOps::SidekiqCompat` retries a job 25 times when it has no `retry` option, as Sidekiq does. In 1.0.0 it was not retried at all. Set `sidekiq_options retry: false` to keep that
 - `perform_async`, `perform_in`, `perform_bulk` and `perform_inline` turn symbols and symbol keys in their arguments into strings, as Sidekiq does. `perform_later` does not
 - `perform_inline` raises the error of a failed job instead of enqueuing a retry
+- "Retry all", "Discard all" and the bulk actions stop after 10 seconds or 10,000 jobs and say when more remain, so they no longer outlast the timeout of a web server
+- Purging deletes in batches of 5,000 rows instead of one long statement
+- The recorder writes early when a burst fills its buffer, and logs how many rows it had to drop
+- `SolidOps::Event.job_events`, `.cache_events` and `.cable_events` cover the event types that SolidOps records, and no longer every type with that prefix
 
 ### Added
 
@@ -22,22 +29,11 @@ These come from moving a sample shop with 12 Sidekiq workers to Solid Queue.
 - `sidekiq_options retry: false` was ignored when a parent class retried
 - `SolidOps::SidekiqCompat` retried errors that `ApplicationJob` discards with `discard_on`
 - The installer set Solid Queue as the adapter of the test environment, which made `assert_enqueued_jobs`, `have_enqueued_job` and `assert_enqueued_emails` raise. It now sets the test adapter. If you installed 1.0.0 or earlier, change `queue_adapter` to `:test` in `config/environments/test.rb`
-
-These come from a load test with 3.8 million jobs and 6 million events on PostgreSQL.
-
-### Changed
-
-- "Retry all", "Discard all" and the bulk actions stop after 10 seconds or 10,000 jobs and say when more remain, so they no longer outlast the timeout of a web server
-- Purging deletes in batches of 5,000 rows instead of one long statement
-- The recorder writes early when a burst fills its buffer, and logs how many rows it had to drop
-
-### Fixed
-
 - The job activity page stopped counting at 100,000 events
 - "Clear finished jobs" reported every finished job as cleared, although it only deletes those past the retention period
 - The cache, cable, queue, channel and job pages are faster on large tables: they ran some queries twice, sorted without an index, and the cache page loaded every cached value it listed
 - Searching for a job id uses the index
-- Page counts were too low on lists that select columns which can be empty, which hid pages of large workflows in SolidOps Pro
+- Page counts were too low on lists that select columns which can be empty
 
 ## [1.0.0] - 2026-12-24
 
