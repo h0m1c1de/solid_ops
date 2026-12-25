@@ -1,6 +1,10 @@
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-25
+
 The dashboard has a new design, for phones and wide screens, in light and dark. There is no new migration.
+
+**Check this first:** the dashboard now shows lines of your source code around an error to everyone that `auth_check` lets in. Set `config.show_source = false` if they should not see it.
 
 ### Changed
 
