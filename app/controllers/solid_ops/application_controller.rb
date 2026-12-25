@@ -40,7 +40,8 @@ module SolidOps
     # and sets @current_page, @total_pages, @total_count, @per_page
     def paginate(scope, per_page: 25)
       @per_page     = per_page
-      @total_count  = scope.limit(COUNT_CAP + 1).count
+      # With several columns selected, Rails counts only rows where the last is set.
+      @total_count  = scope.unscope(:select).limit(COUNT_CAP + 1).count
       @count_capped = @total_count > COUNT_CAP
       @total_count  = COUNT_CAP if @count_capped
       @total_pages  = [(@total_count.to_f / @per_page).ceil, 1].max

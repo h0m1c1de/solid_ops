@@ -34,6 +34,7 @@ These come from a load test with 3.8 million jobs and 6 million events on Postgr
 - "Clear finished jobs" reported every finished job as cleared, although it only deletes those past the retention period
 - The cache, cable, queue, channel and job pages are faster on large tables: they ran some queries twice, sorted without an index, and the cache page loaded every cached value it listed
 - Searching for a job id uses the index
+- Page counts were too low on lists that select columns which can be empty, which hid pages of large workflows in SolidOps Pro
 
 ## [1.0.0] - 2026-12-24
 
