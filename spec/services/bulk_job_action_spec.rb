@@ -25,7 +25,29 @@ RSpec.describe SolidOps::BulkJobAction do
     stub_const("#{described_class}::LIMIT", 1)
     2.times { create_job(state: "failed") }
 
-    expect(described_class.new(scope, "discard").call).to eq(1)
+    action = described_class.new(scope, "discard")
+    expect(action.call).to eq(1)
+    expect(action).to be_stopped_early
+  end
+
+  it "stops when its time is up and says so" do
+    stub_const("#{described_class}::BATCH_SIZE", 1)
+    stub_const("#{described_class}::TIME_LIMIT", 0.05)
+    2.times { create_job(state: "failed") }
+    allow(SolidQueue::FailedExecution).to receive(:retry_all).and_wrap_original do |original, jobs|
+      original.call(jobs).tap { sleep 0.06 }
+    end
+    action = described_class.new(scope, "retry")
+
+    expect(action.call).to eq(1)
+    expect(action).to be_stopped_early
+  end
+
+  it "does not report an early stop when everything was changed" do
+    create_job(state: "failed")
+    action = described_class.new(scope, "retry")
+
+    expect { action.call }.not_to change(action, :stopped_early?).from(false)
   end
 
   it "rejects unknown operations" do

@@ -49,6 +49,23 @@ RSpec.describe SolidOps::Recorder do
       expect(flushed.pop(timeout: 5)).to be(true)
     end
 
+    it "flushes early when a burst fills the buffer" do
+      stub_const("#{described_class}::EARLY_FLUSH", 3)
+      flushed = Queue.new
+      allow(recorder).to receive(:flush) { flushed << recorder.instance_variable_set(:@buffer, []) }
+      recorder.push("SolidOps::Event", [row] * 3)
+
+      expect(flushed.pop(timeout: 5)).to be_empty
+    end
+
+    it "logs dropped rows once" do
+      stub_const("#{described_class}::MAX_BUFFER", 2)
+      recorder.push("SolidOps::Event", [row] * 5)
+
+      expect(Rails.logger).to receive(:warn).with(/Dropped 3 rows/).once
+      2.times { recorder.flush }
+    end
+
     it "leaves rows inherited by a fork to the parent" do
       recorder.push("SolidOps::Event", [row])
       allow(Process).to receive(:pid).and_return(-1)

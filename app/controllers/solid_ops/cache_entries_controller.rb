@@ -12,7 +12,10 @@ module SolidOps
         nil
       end
 
-      @entries = paginate(SolidCache::Entry.order(created_at: :desc))
+      # Newest first by id, which has an index. Values can be megabytes each and
+      # the list does not show them.
+      columns = SolidCache::Entry.column_names - %w[value]
+      @entries = paginate(SolidCache::Entry.select(columns).order(id: :desc))
     end
 
     def show

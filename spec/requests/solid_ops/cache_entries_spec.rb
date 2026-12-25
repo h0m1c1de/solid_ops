@@ -22,6 +22,14 @@ RSpec.describe "SolidOps::CacheEntriesController", type: :request do
       expect(response.body).to include("views/products/index")
     end
 
+    it "does not load the cached values" do
+      queries = []
+      callback = ->(event) { queries << event.payload[:sql] }
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { get "/solid_ops/cache" }
+
+      expect(queries.grep(/SELECT .*(\.\*|\bvalue\b)/i)).to be_empty
+    end
+
     context "with multiple entries" do
       it "renders all entries for client-side filtering" do
         SolidCache::Entry.write("views/users/show", "data")

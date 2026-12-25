@@ -7,8 +7,10 @@ module SolidOps
     OPERATIONS = %w[retry discard].freeze
     DISCARDABLE = %w[Ready Scheduled Blocked Failed].freeze
 
-    # Bounds one request. The notice tells the operator when more remain.
+    # Bound one request in jobs and in seconds. Solid Queue writes to every job
+    # that it retries, so ten thousand can outlast the timeout of a web server.
     LIMIT = 10_000
+    TIME_LIMIT = 10
     BATCH_SIZE = 500
 
     def initialize(scope, operation)
@@ -20,14 +22,31 @@ module SolidOps
 
     # Number of jobs changed.
     def call
-      ids = @scope.limit(LIMIT).pluck(:id)
-      ids.each_slice(BATCH_SIZE).sum do |slice|
-        jobs = SolidQueue::Job.where(id: slice).to_a
-        @operation == "retry" ? retry_jobs(jobs) : discard_jobs(jobs)
-      end
+      deadline = now + TIME_LIMIT
+      ids = @scope.limit(LIMIT + 1).pluck(:id)
+      batches = ids.first(LIMIT).each_slice(BATCH_SIZE).to_a
+
+      changed = 0
+      changed += change(batches.shift) until batches.empty? || now >= deadline
+      @stopped_early = batches.any? || ids.size > LIMIT
+      changed
+    end
+
+    # True when call reached a bound before the end of the scope.
+    def stopped_early?
+      @stopped_early || false
     end
 
     private
+
+    def now
+      Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    end
+
+    def change(ids)
+      jobs = SolidQueue::Job.where(id: ids).to_a
+      @operation == "retry" ? retry_jobs(jobs) : discard_jobs(jobs)
+    end
 
     def retry_jobs(jobs)
       count_removed(SolidQueue::FailedExecution, jobs) { SolidQueue::FailedExecution.retry_all(jobs) }

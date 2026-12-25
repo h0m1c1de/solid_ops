@@ -18,10 +18,11 @@ module SolidOps
     scope :before, ->(t) { t.present? ? where("occurred_at <= ?", t) : all }
     scope :older_than, ->(t) { where("occurred_at < ?", t) }
 
-    # Component scopes
-    scope :cable_events, -> { where("event_type LIKE ?", "cable.%") }
-    scope :job_events, -> { where("event_type LIKE ?", "job.%") }
-    scope :cache_events, -> { where("event_type LIKE ?", "cache.%") }
+    # Component scopes. They list the types, because a LIKE cannot use the index
+    # on event_type under most PostgreSQL collations.
+    scope :cable_events, -> { where(event_type: %w[cable.broadcast]) }
+    scope :job_events, -> { where(event_type: %w[job.enqueue job.perform_start job.perform]) }
+    scope :cache_events, -> { where(event_type: %w[cache.read cache.write cache.delete]) }
 
     # Metadata scopes
     scope :cache_hits, -> { where(event_type: "cache.read").where("#{metadata_text_sql("hit")} IN ('true', '1')") }
@@ -38,6 +39,22 @@ module SolidOps
       when /mysql|trilogy/i then "NULLIF(JSON_UNQUOTE(JSON_EXTRACT(#{column}, '$.#{key}')), 'null')"
       else "CAST(json_extract(#{column}, '$.#{key}') AS TEXT)"
       end
+    end
+
+    # Count, average and largest duration of each event type, by type.
+    def self.totals_by_type
+      group(:event_type)
+        .select("event_type, COUNT(*) as event_count, AVG(duration_ms) as avg_duration, MAX(duration_ms) as max_duration")
+        .index_by(&:event_type)
+    end
+
+    # The names with the most events.
+    def self.busiest(limit = 20)
+      group(:name)
+        .select("name, COUNT(*) as event_count, AVG(duration_ms) as avg_duration")
+        .order("event_count DESC")
+        .limit(limit)
+        .to_a
     end
 
     # Event counts per time slot, oldest first, with empty slots filled in.
@@ -58,7 +75,7 @@ module SolidOps
     end
 
     def self.purge!(before:)
-      older_than(before).delete_all
+      BatchDelete.call(older_than(before))
     end
 
     # Removes arguments that were recorded for jobs with log_arguments = false,

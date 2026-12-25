@@ -4,6 +4,8 @@ module SolidOps
   class JobsController < ApplicationController
     before_action :require_solid_queue!
 
+    MORE_REMAIN = " More remain, so run it again."
+
     def index
       @query = JobQuery.new(params)
       @jobs = paginate(@query.scope.includes(*JOB_EXECUTIONS).order(id: :desc))
@@ -29,7 +31,7 @@ module SolidOps
       scope = SolidQueue::Job
               .joins(:failed_execution)
               .includes(:failed_execution)
-              .order("solid_queue_failed_executions.created_at DESC")
+              .order("solid_queue_failed_executions.id DESC")
       @failed_jobs = paginate(scope)
     end
 
@@ -44,10 +46,7 @@ module SolidOps
       scope = bulk_scope
       return head(:bad_request) unless BulkJobAction::OPERATIONS.include?(operation) && scope
 
-      count = BulkJobAction.new(scope, operation).call
-      verb = operation == "retry" ? "queued for retry" : "discarded"
-      more = " More remain, so run it again." if count >= BulkJobAction::LIMIT
-      redirect_back fallback_location: jobs_path, notice: "#{count} jobs #{verb}.#{more}"
+      redirect_back fallback_location: jobs_path, notice: change_jobs(scope, operation, "jobs")
     end
 
     def retry
@@ -65,21 +64,17 @@ module SolidOps
     end
 
     def retry_all
-      count = SolidQueue::FailedExecution.count
-      SolidQueue::FailedExecution.find_each(batch_size: 100, &:retry)
-      redirect_to failed_jobs_path, notice: "#{count} failed jobs queued for retry."
+      redirect_to failed_jobs_path, notice: change_jobs(JobQuery.new(state: "failed").scope, "retry", "failed jobs")
     end
 
     def discard_all
-      count = SolidQueue::FailedExecution.count
-      SolidQueue::FailedExecution.discard_all_in_batches
-      redirect_to failed_jobs_path, notice: "#{count} failed jobs discarded."
+      redirect_to failed_jobs_path, notice: change_jobs(JobQuery.new(state: "failed").scope, "discard", "failed jobs")
     end
 
     def clear_finished
-      count = SolidQueue::Job.where.not(finished_at: nil).count
-      SolidQueue::Job.clear_finished_in_batches
-      redirect_to queues_path, notice: "#{count} finished jobs cleared."
+      count = BatchDelete.call(SolidQueue::Job.clearable, time_limit: BulkJobAction::TIME_LIMIT)
+      more = MORE_REMAIN if SolidQueue::Job.clearable.exists?
+      redirect_to queues_path, notice: "#{count} finished jobs cleared.#{more}"
     end
 
     def destroy
@@ -91,6 +86,13 @@ module SolidOps
     end
 
     private
+
+    # Runs the change and describes it.
+    def change_jobs(scope, operation, label)
+      action = BulkJobAction.new(scope, operation)
+      count = action.call
+      "#{count} #{label} #{operation == "retry" ? "queued for retry" : "discarded"}.#{MORE_REMAIN if action.stopped_early?}"
+    end
 
     # Nil without a fingerprint or a state, so a bare request cannot touch every job.
     def bulk_scope

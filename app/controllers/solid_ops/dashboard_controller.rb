@@ -12,9 +12,7 @@ module SolidOps
       @window = time_window
       base = SolidOps::Event.since(@window)
 
-      @stats = base.group(:event_type)
-                   .select("event_type, COUNT(*) as event_count, AVG(duration_ms) as avg_duration, MAX(duration_ms) as max_duration")
-                   .index_by(&:event_type)
+      @stats = base.totals_by_type
 
       performs = base.where(event_type: "job.perform")
       @runs = performs.timeline(from: @window, step: chart_step)
@@ -24,54 +22,43 @@ module SolidOps
 
     def jobs
       @window = time_window
-      base = SolidOps::Event.job_events.where("occurred_at >= ?", @window).limit(100_000)
+      base = SolidOps::Event.job_events.since(@window)
+      performed = base.where(event_type: "job.perform")
+      totals = base.totals_by_type
 
-      @enqueued = base.where(event_type: "job.enqueue")
-      @performed = base.where(event_type: "job.perform")
-      @enqueue_count = @enqueued.count
-      @perform_count = @performed.count
-      @avg_perform_ms = @performed.average(:duration_ms)
-      @max_perform_ms = @performed.maximum(:duration_ms)
-      @error_count = @performed.failed_performs.count
-      @top_jobs = base.where(event_type: "job.perform")
-                      .group(:name)
-                      .select("name, COUNT(*) as event_count, AVG(duration_ms) as avg_duration")
-                      .order("event_count DESC")
-                      .limit(20)
-      @recent = base.recent.limit(50)
+      @enqueue_count = totals["job.enqueue"]&.event_count.to_i
+      @perform_count = totals["job.perform"]&.event_count.to_i
+      @avg_perform_ms = totals["job.perform"]&.avg_duration
+      @max_perform_ms = totals["job.perform"]&.max_duration
+      @error_count = performed.failed_performs.count
+      @top_jobs = performed.busiest
+      @recent = base.recent.limit(50).to_a
     end
 
     def cache
       @window = time_window
-      base = SolidOps::Event.cache_events.where("occurred_at >= ?", @window)
+      base = SolidOps::Event.cache_events.since(@window)
+      totals = base.totals_by_type
 
-      @reads = base.where(event_type: "cache.read")
-      @writes = base.where(event_type: "cache.write")
-      @deletes = base.where(event_type: "cache.delete")
-      @read_count = @reads.count
-      @write_count = @writes.count
-      @delete_count = @deletes.count
-      @hit_count = @reads.cache_hits.count
+      @read_count = totals["cache.read"]&.event_count.to_i
+      @write_count = totals["cache.write"]&.event_count.to_i
+      @delete_count = totals["cache.delete"]&.event_count.to_i
+      @hit_count = base.cache_hits.count
       @miss_count = @read_count - @hit_count
       @hit_rate = @read_count.positive? ? (@hit_count.to_f / @read_count * 100).round(1) : nil
-      @top_keys = base.group(:name)
-                      .select("name, COUNT(*) as event_count")
-                      .order("event_count DESC")
-                      .limit(20)
-      @recent = base.recent.limit(50)
+      @top_keys = base.busiest
+      @recent = base.recent.limit(50).to_a
     end
 
     def cable
       @window = time_window
-      base = SolidOps::Event.cable_events.where("occurred_at >= ?", @window)
+      base = SolidOps::Event.cable_events.since(@window)
+      totals = base.totals_by_type["cable.broadcast"]
 
-      @broadcast_count = base.count
-      @avg_duration = base.average(:duration_ms)
-      @streams = base.group(:name)
-                     .select("name, COUNT(*) as event_count, AVG(duration_ms) as avg_duration")
-                     .order("event_count DESC")
-                     .limit(20)
-      @recent = base.recent.limit(50)
+      @broadcast_count = totals&.event_count.to_i
+      @avg_duration = totals&.avg_duration
+      @streams = base.busiest
+      @recent = base.recent.limit(50).to_a
     end
 
     private
