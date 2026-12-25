@@ -1,30 +1,4 @@
-<%= page_title "Queues" do %>
-  <% if @finished_count.positive? %><%= action_button "Clear finished jobs", solid_ops.clear_finished_jobs_path, confirm: "Delete finished jobs that are past your retention period?" %><% end %>
-<% end %>
-<dl class="stats">
-  <%= stat "Ready", number_with_delimiter(@ready_count), href: solid_ops.jobs_path(state: "ready") %>
-  <%= stat "Running", number_with_delimiter(@claimed_count), href: solid_ops.running_jobs_path %>
-  <%= stat "Scheduled", number_with_delimiter(@scheduled_count), href: solid_ops.jobs_path(state: "scheduled") %>
-  <%= stat "Blocked", number_with_delimiter(@blocked_count), href: solid_ops.jobs_path(state: "blocked") %>
-  <%= stat "Failed", number_with_delimiter(@failed_count), href: solid_ops.failed_jobs_path, tone: ("bad" if @failed_count.positive?) %>
-  <%= stat "Finished", number_with_delimiter(@finished_count), href: solid_ops.jobs_path(state: "finished") %>
-</dl>
-<section>
-  <% if @queues.any? %>
-    <div class="scroll"><table>
-      <thead><tr><th data-sort="text">Queue</th><th>State</th><th class="num" data-sort="num">Ready</th><th class="num" data-sort="num">Running</th><th class="num" data-sort="num">Scheduled</th><th class="num" data-sort="num">Failed</th><th class="num" data-sort="num">All jobs</th><th></th></tr></thead>
-      <tbody>
-        <% @queues.each do |queue| %>
-          <tr>
-            <td><%= link_to queue[:name], solid_ops.queue_path(queue[:name]) %></td>
-            <td><%= queue[:paused] ? state_tag("paused") : "active" %></td>
-            <% %i[ready claimed scheduled].each do |key| %><td class="num"><%= number_with_delimiter(queue[key]) %></td><% end %>
-            <td class="num <%= "bad" if queue[:failed].positive? %>"><%= number_with_delimiter(queue[:failed]) %></td>
-            <td class="num"><%= number_with_delimiter(queue[:total]) %></td>
-            <td class="num"><%= queue[:paused] ? action_button("Resume", solid_ops.resume_queue_path(queue[:name])) : action_button("Pause", solid_ops.pause_queue_path(queue[:name]), confirm: "Pause #{queue[:name]}? Its jobs will wait until you resume it.") %></td>
-          </tr>
-        <% end %>
-      </tbody>
-    </table></div>
-  <% else %><p class="empty">No jobs yet. A queue appears here once a job is enqueued to it.</p><% end %>
-</section>
+<%= page_title "Queues", "#{pluralize(@lanes.lanes.size, "queue")}" %>
+<div id="queues" data-live>
+  <%= render "solid_ops/shared/lanes", lanes: @lanes, title: "Right now" %>
+</div>

@@ -1,20 +1,58 @@
-<%= page_title "Errors", @error_groups.sampled? ? "Grouped from the latest #{number_with_delimiter(SolidOps::ErrorGroups::SAMPLE_SIZE)} failed jobs. Actions apply to those jobs." : "Failed jobs grouped by cause" %>
-<% if @groups.any? %>
-  <div class="scroll"><table>
-    <thead><tr><th class="num">Jobs</th><th>Error</th><th>Raised by</th><th>Latest</th><th></th></tr></thead>
-    <tbody>
-      <% @groups.each do |group| %>
-        <tr>
-          <td class="num"><strong><%= number_with_delimiter(group.failures) %></strong></td>
-          <td class="wide"><strong><%= group.exception_class %></strong> <%= group.message.to_s.truncate(200) %></td>
-          <td class="wide"><%= group.job_classes.first(3).join(", ") %><%= " and #{group.job_classes.size - 3} more" if group.job_classes.size > 3 %></td>
-          <td class="nowrap"><%= link_to time_ago_short(group.last_failed_at), solid_ops.job_path(group.sample_job_id) %></td>
-          <td class="num nowrap">
-            <%= action_button "Retry", solid_ops.bulk_jobs_path, params: { operation: "retry", fingerprint: group.fingerprint }, confirm: "Retry #{group.failures} jobs?" %>
-            <%= action_button "Discard", solid_ops.bulk_jobs_path, params: { operation: "discard", fingerprint: group.fingerprint }, confirm: "Discard #{group.failures} jobs? This cannot be undone.", tone: "danger" %>
-          </td>
-        </tr>
+<%
+  total = @groups.sum(&:failures)
+  about = "Failed jobs grouped by what broke, biggest first."
+  about = "Grouped from the latest #{number_with_delimiter(SolidOps::ErrorGroups::SAMPLE_SIZE)} failed jobs. Actions apply to those." if @error_groups.sampled?
+  trying = @trial&.outcome
+%>
+<div id="errors" data-live>
+  <%= page_title @groups.any? ? "#{pluralize(number_with_delimiter(total), "failed job")}, #{pluralize(@groups.size, "cause")}" : "No errors", (about if @groups.any?) %>
+  <% if @trial && @group.nil? %>
+    <p class="notice<%= " alert" if trying == "failed" %>">Job <%= @trial.id %> <%= { "finished" => "finished, so that cause is gone.", "running" => "is on its way again.", "retrying" => "failed once more and will try again by itself.", "failed" => "failed again, for another reason." }[trying] %>
+      <%= link_to "See the job", solid_ops.job_path(@trial.job.id) if @trial.job %></p>
+    <% @group = @groups.first unless trying == "running" %>
+  <% end %>
+  <% if @groups.any? %>
+    <div class="split">
+      <nav class="causes" aria-label="Causes">
+        <% @groups.first(SolidOps::JobsController::CAUSES_SHOWN).each do |group| %>
+          <%= link_to solid_ops.errors_jobs_path(group: group.fingerprint), data: { soft: true }, "aria-current": ("true" if group == @group) do %>
+            <strong><%= number_with_delimiter(group.failures) %></strong>
+            <span><b><%= group.exception_class %></b><span class="muted"><%= group.job_classes.first(2).join(", ") %><%= " and #{group.job_classes.size - 2} more" if group.job_classes.size > 2 %>, <%= time_ago_short(group.last_failed_at) %></span></span>
+          <% end %>
+        <% end %>
+        <% if @groups.size > SolidOps::JobsController::CAUSES_SHOWN %><p class="muted">And <%= pluralize(@groups.size - SolidOps::JobsController::CAUSES_SHOWN, "smaller cause") %></p><% end %>
+      </nav>
+      <% if @group %>
+        <article class="cause">
+          <header>
+            <p class="bad"><%= @group.exception_class %></p>
+            <h2><%= @group.message.to_s.truncate(400).presence || "No message" %></h2>
+            <p class="muted"><%= pluralize(number_with_delimiter(@group.failures), "job") %> of <%= @group.job_classes.first(3).to_sentence %> on <%= @group.queues.first(3).to_sentence %>. First failed <%= time_ago_short(@group.first_failed_at) %>, last <%= time_ago_short(@group.last_failed_at) %>.</p>
+          </header>
+          <% fingerprint = @group.fingerprint
+             rest = @group.failures
+             bulk = ->(operation) { { operation: operation, fingerprint: fingerprint } } %>
+          <div class="fix <%= trying %>">
+            <div role="status">
+              <% title, text = @trial ? trial_report(@trial) : ["Fixed it?", rest == 1 ? "Send it through again." : "Send one job through first. If it finishes, send the rest."] %>
+              <h3><%= title %></h3>
+              <p><%= text %></p>
+            </div>
+            <div class="actions">
+              <% if rest == 1 %>
+                <%= action_button "Retry", solid_ops.bulk_jobs_path, params: bulk.call("retry").merge(only: @group.sample_job_id), tone: "primary" unless trying == "running" %>
+              <% else %>
+                <%= action_button "Retry one first", solid_ops.bulk_jobs_path, params: bulk.call("retry").merge(only: @group.sample_job_id), tone: "primary" unless %w[running finished].include?(trying) %>
+                <%= action_button trying == "finished" ? "Retry the other #{number_with_delimiter(rest)}" : "Retry all #{number_with_delimiter(rest)}", solid_ops.bulk_jobs_path, params: bulk.call("retry"), confirm: ("Retry #{rest} jobs?" unless trying == "finished"), tone: ("primary" if trying == "finished") %>
+              <% end %>
+              <%= action_button "Discard", solid_ops.bulk_jobs_path, params: bulk.call("discard"), confirm: "Discard #{pluralize(rest, "job")}? This cannot be undone.", tone: "danger" %>
+            </div>
+          </div>
+          <% if @group.failures > 1 %><section><h3>When it happened</h3><%= render "solid_ops/shared/chart", title: "Failures", points: @group.timeline, tone: "failures" %></section><% end %>
+          <section><%= render "solid_ops/jobs/source", backtrace: @group.backtrace %></section>
+          <section><p><%= link_to "See the newest of these jobs", solid_ops.jobs_path(state: "failed", error: @group.exception_class, job: @group.sample_job_id) %></p></section>
+        </article>
       <% end %>
-    </tbody>
-  </table></div>
-<% else %><p class="empty">No failed jobs.</p><% end %>
+    </div>
+  <% elsif @trial.nil? %><p class="calm">No failed jobs.</p><% end %>
+</div>

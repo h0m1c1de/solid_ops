@@ -3,9 +3,9 @@
 module SolidOps
   class ApplicationController < ActionController::Base
     layout "solid_ops/application"
-    helper SolidOps::ApplicationHelper, SolidOps::ActionsHelper, SolidOps::JobsHelper, SolidOps::CacheHelper
+    helper SolidOps::ApplicationHelper, SolidOps::ActionsHelper, SolidOps::ChartsHelper, SolidOps::NavigationHelper, SolidOps::JobsHelper, SolidOps::CacheHelper
     helper_method :solid_queue_available?, :solid_cache_available?, :solid_cable_available?,
-                  :component_diagnostics, :batches_available?, :dynamic_tasks_available?
+                  :component_diagnostics, :batches_available?, :dynamic_tasks_available?, :failed_count
 
     # Everything needed to name a job's state without a query per row.
     JOB_EXECUTIONS = %i[ready_execution claimed_execution failed_execution scheduled_execution blocked_execution].freeze
@@ -17,6 +17,9 @@ module SolidOps
 
     # Counting stops here, so list pages stay fast on tables with millions of rows.
     COUNT_CAP = 10_000
+
+    # Sent by the script when it asks only for the parts of a page that are live.
+    LIVE_HEADER = "X-SolidOps-Live"
 
     private
 
@@ -33,6 +36,21 @@ module SolidOps
       return if SolidOps.extensions.permitted?(self, action) && SolidOps.extensions.authorized?(self)
 
       render plain: "You are not allowed to make this change.", status: :forbidden
+    end
+
+    def live_request?
+      request.headers[LIVE_HEADER].present?
+    end
+
+    # Shown in the navigation of every page.
+    def failed_count
+      return 0 unless solid_queue_available?
+
+      @failed_count ||= capped_count(SolidQueue::FailedExecution)
+    end
+
+    def capped_count(scope)
+      scope.limit(COUNT_CAP + 1).count
     end
 
     # Server-side pagination helper — returns the records of the page, loaded, so

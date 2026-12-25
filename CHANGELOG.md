@@ -1,5 +1,23 @@
 ## [Unreleased]
 
+The dashboard has a new design, for phones and wide screens, in light and dark. There is no new migration.
+
+### Changed
+
+- The overview opens with what needs a person: errors of the last hour by cause, jobs that run far longer than usual, paused queues with jobs waiting, and dead workers. Below that, each queue shows its waiting and running jobs
+- The errors page shows one cause at a time, with the code that raised it and when it happened. Retry one job first; the page follows it and then offers the rest
+- Running, failed and all jobs are one page with tabs, search and a panel for a single job. `/jobs/running`, `/jobs/failed` and `/queues/:id` redirect there
+- Errors whose messages differ only in words with digits, such as request ids, count as one cause
+- Actions ask for confirmation on the page and not in a browser dialog
+
+### Added
+
+- Open pages update themselves every 5 seconds, unless you are typing, selecting or checking something. Set `config.live_interval` to another number, or to nil to turn it off
+- The errors and job pages show the lines of your code around the failure. Only files under `app` and `lib` are read. Set `config.show_source = false` to turn it off
+- Check jobs in the list to retry or discard just those
+- Press `/` to search and Escape to close a job
+- `SolidOps.extensions.attention` adds to the list on the overview, and `nav_item` takes a `count`
+
 ## [1.1.0] - 2026-12-25
 
 A real switch from Sidekiq and a load test with 3.8 million jobs and 6 million events led to this version. There is no new migration.

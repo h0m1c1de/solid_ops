@@ -34,8 +34,10 @@ module SolidOps
         format("%.3fms", ms)
       elsif ms < 1000
         format("%.1fms", ms)
-      else
+      elsif ms < 60_000
         format("%.2fs", ms / 1000.0)
+      else
+        brief_duration(ms / 1000)
       end
     end
 
@@ -86,7 +88,13 @@ module SolidOps
     def duration_since(time)
       return "—" unless time
 
-      seconds = (Time.current - time).to_i
+      brief_duration(Time.current - time)
+    end
+
+    def brief_duration(seconds)
+      return "—" unless seconds
+
+      seconds = seconds.to_i
       if seconds < 60
         "#{seconds}s"
       elsif seconds < 3600

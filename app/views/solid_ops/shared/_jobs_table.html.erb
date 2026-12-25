@@ -1,13 +1,26 @@
-<div class="scroll"><table>
-  <thead><tr><th>Job</th><th>State</th><th>Queue</th><th class="num">Priority</th><th>Created</th></tr></thead>
+<%
+  # selectable: draws the check boxes of the form "bulk". current: id of the job shown beside the
+  # table. link: takes a job and returns where its name leads.
+  selectable = local_assigns.fetch(:selectable, false)
+  link = local_assigns[:link]
+%>
+<div class="scroll"><table class="jobs">
+  <thead><tr><% if selectable %><th class="pick"><span class="hide">Select</span></th><% end %><th>Job</th><th>State</th><th class="mid">When</th><th class="mid">Queue</th></tr></thead>
   <tbody>
     <% jobs.each do |job| %>
-      <tr>
-        <td class="wide"><%= link_to job.class_name, solid_ops.job_path(job.id) %> <span class="muted mono">#<%= job.id %></span></td>
-        <td><%= state_tag job_state(job) %></td>
-        <td><%= link_to job.queue_name, solid_ops.queue_path(job.queue_name) %></td>
-        <td class="num"><%= job.priority %></td>
-        <td class="nowrap" title="<%= format_datetime(job.created_at) %>"><%= time_ago_short(job.created_at) %></td>
+      <% state = job_state(job) %>
+      <tr<% if local_assigns[:current] == job.id %> aria-current="true"<% end %>>
+        <% if selectable %>
+          <td class="pick"><% unless %w[running finished].include?(state) %><input type="checkbox" name="ids[]" value="<%= job.id %>" form="bulk" aria-label="Select job <%= job.id %>"><% end %></td>
+        <% end %>
+        <td class="wide">
+          <%= link ? link_to(job_title(job), link.call(job), data: { soft: true }) : link_to(job_title(job), solid_ops.job_path(job.id)) %> <span class="muted mono">#<%= job.id %></span>
+          <% detail = state == "failed" ? job_error(job).values_at(:exception_class, :message).compact_blank.join(": ").truncate(160) : arguments_preview(job) %>
+          <% if detail %><span class="more<%= " mono" unless state == "failed" %>"><%= detail %></span><% end %>
+        </td>
+        <td><%= state_tag state %></td>
+        <td class="nowrap mid" title="Created <%= format_datetime(job.created_at) %>"><%= job_timing(job) %></td>
+        <td class="mid"><%= link_to job.queue_name, solid_ops.jobs_path(queue: job.queue_name) %></td>
       </tr>
     <% end %>
   </tbody>

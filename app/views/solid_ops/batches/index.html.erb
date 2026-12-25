@@ -1,21 +1,23 @@
 <%= page_title "Batches", "Groups of jobs enqueued with SolidQueue::Batch" %>
-<% if @batches.any? %>
-  <div class="scroll"><table>
-    <thead><tr><th>Batch</th><th>State</th><th>Progress</th><th class="num">Jobs</th><th class="num">Failed</th><th>Created</th></tr></thead>
-    <tbody>
-      <% @batches.each do |batch| %>
-        <% done = batch.total_jobs.to_i - @pending.fetch(batch.id, 0) %>
-        <% percent = batch.total_jobs.to_i.zero? ? 100 : (done * 100 / batch.total_jobs).clamp(0, 100) %>
-        <tr>
-          <td class="wide"><%= link_to batch.description.presence || "Batch #{batch.id}", solid_ops.batch_path(batch.id) %></td>
-          <td><%= state_tag batch.status %></td>
-          <td class="nowrap"><meter min="0" max="100" value="<%= percent %>"></meter> <%= percent %>%</td>
-          <td class="num"><%= number_with_delimiter(batch.total_jobs) %></td>
-          <td class="num <%= "bad" if batch.failed_jobs.to_i.positive? %>"><%= number_with_delimiter(batch.failed_jobs) %></td>
-          <td class="nowrap"><%= time_ago_short(batch.created_at) %></td>
-        </tr>
-      <% end %>
-    </tbody>
-  </table></div>
-  <%= render "solid_ops/shared/pagination", current_page: @current_page, total_pages: @total_pages, total_count: @total_count %>
-<% else %><p class="empty">No batches yet. Start one with <code>SolidQueue::Batch.enqueue</code>.</p><% end %>
+<div id="batches" data-live>
+  <% if @batches.any? %>
+    <div class="scroll"><table>
+      <thead><tr><th>Batch</th><th>State</th><th>Progress</th><th class="num">Jobs</th><th class="num">Failed</th><th>Created</th></tr></thead>
+      <tbody>
+        <% @batches.each do |batch| %>
+          <% done = batch.total_jobs.to_i - @pending.fetch(batch.id, 0) %>
+          <% percent = batch.total_jobs.to_i.zero? ? 100 : (done * 100 / batch.total_jobs).clamp(0, 100) %>
+          <tr>
+            <td class="wide"><%= link_to batch.description.presence || "Batch #{batch.id}", solid_ops.batch_path(batch.id) %></td>
+            <td><%= state_tag batch.status %></td>
+            <td class="nowrap"><meter min="0" max="100" value="<%= percent %>"></meter> <%= percent %>%</td>
+            <td class="num"><%= number_with_delimiter(batch.total_jobs) %></td>
+            <td class="num <%= "bad" if batch.failed_jobs.to_i.positive? %>"><%= number_with_delimiter(batch.failed_jobs) %></td>
+            <td class="nowrap"><%= time_ago_short(batch.created_at) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table></div>
+    <%= render "solid_ops/shared/pagination", current_page: @current_page, total_pages: @total_pages, total_count: @total_count %>
+  <% else %><p class="empty">No batches yet. Start one with <code>SolidQueue::Batch.enqueue</code>.</p><% end %>
+</div>

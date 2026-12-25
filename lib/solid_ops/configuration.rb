@@ -7,7 +7,8 @@ module SolidOps
                   :tenant_resolver, :actor_resolver,
                   :auth_check, :allow_unauthenticated,
                   :async_recording, :flush_interval,
-                  :health_max_latency, :current_attributes
+                  :health_max_latency, :current_attributes,
+                  :live_interval, :show_source
 
     def initialize
       @enabled = true
@@ -23,6 +24,8 @@ module SolidOps
       @flush_interval = 2              # Seconds between background writes
       @health_max_latency = nil        # Oldest ready job allowed by the health probe
       @current_attributes = []         # Class names, such as "Current", whose values jobs keep
+      @live_interval = 5               # Seconds between updates of an open page, nil for none
+      @show_source = true              # Show the code around the line that raised an error
     end
 
     # Without an auth_check the dashboard is closed, except in development and test.

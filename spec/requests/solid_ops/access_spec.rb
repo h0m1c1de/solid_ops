@@ -42,12 +42,11 @@ RSpec.describe "Access and extensions", type: :request do
     end
 
     it "hides the buttons it refuses, by action and by parameter" do
-      expect(buttons("jobs/failed")).to eq(["Retry all", "Discard all", "Retry", "Discard"])
+      expect(buttons("jobs?state=failed")).to eq(["Retry all matching", "Discard all matching", "Retry", "Discard"])
       SolidOps.extensions.permit { |_, action| action.name.start_with?("retry") || action.params[:operation] == "retry" }
 
-      expect(buttons("jobs/failed")).to eq(["Retry all", "Retry"])
       expect(buttons("jobs/errors")).to eq(["Retry"])
-      expect(buttons("jobs?state=failed")).to eq(["Retry all matching"])
+      expect(buttons("jobs?state=failed")).to eq(["Retry all matching", "Retry"])
       expect(buttons("queues")).to be_empty
     end
 
@@ -73,6 +72,15 @@ RSpec.describe "Access and extensions", type: :request do
     expect(response.body).not_to include("Secret")
   end
 
+  it "shows the count of a navigation item unless it is zero" do
+    { "Alerts" => 3, "Quiet" => 0 }.each { |label, count| SolidOps.extensions.nav_item(label: label, path: ->(_) { "/#{label}" }, count: ->(_) { count }) }
+    get "/solid_ops"
+    page = Nokogiri::HTML(response.body)
+
+    expect(page.css("nav.side a[href='/Alerts'] span").map(&:text)).to eq(%w[Alerts 3])
+    expect(page.css("nav.side a[href='/Quiet'] span").map(&:text)).to eq(%w[Quiet])
+  end
+
   it "shows the navigation items and panels of an extension" do
     SolidOps.extensions.nav_item(label: "Limits", path: ->(view) { "#{view.solid_ops.root_path}limits" })
     SolidOps.extensions.dashboard_panel("solid_ops/shared/time_window")
@@ -91,6 +99,12 @@ RSpec.describe "Access and extensions", type: :request do
 
       expect(response.media_type).to eq("text/css")
       expect(response.headers["Cache-Control"]).to include("max-age=31556952")
+    end
+
+    it "include the font" do
+      get "/solid_ops/assets/archivo.woff2"
+      expect(response.media_type).to eq("font/woff2")
+      expect(response.body.b).to start_with("wOF2")
     end
 
     it "do not include anything else" do

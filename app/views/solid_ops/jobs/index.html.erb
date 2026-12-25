@@ -1,7 +1,10 @@
 <%
   filters = @query.filters
-  matched = "#{number_with_delimiter(@total_count)}#{"+" if @count_capped} matching jobs"
+  matched = "#{pluralize("#{number_with_delimiter(@total_count)}#{"+" if @count_capped}", "matching job")}"
+  states = { nil => "All", "ready" => "Ready", "claimed" => "Running", "scheduled" => "Scheduled", "blocked" => "Blocked", "failed" => "Failed", "finished" => "Finished" }
+  listing = filters.merge({ page: params[:page] }.compact_blank)
 %>
+<div id="top" data-live>
 <%= page_title "Jobs", matched do %>
   <% if @jobs.any? && @query.state == "failed" %>
     <%= action_button "Retry all matching", solid_ops.bulk_jobs_path, params: filters.merge(operation: "retry"), confirm: "Retry #{matched}?" %>
@@ -9,17 +12,51 @@
   <% if @jobs.any? && %w[failed ready scheduled blocked].include?(@query.state) %>
     <%= action_button "Discard all matching", solid_ops.bulk_jobs_path, params: filters.merge(operation: "discard"), confirm: "Discard #{matched}? This cannot be undone.", tone: "danger" %>
   <% end %>
+  <% if @jobs.any? && @query.state == "finished" %>
+    <%= action_button "Clear finished jobs", solid_ops.clear_finished_jobs_path, confirm: "Delete finished jobs that are past your retention period?" %>
+  <% end %>
 <% end %>
-<form class="filters" method="get" action="<%= solid_ops.jobs_path %>">
-  <label>State <%= select_tag :state, options_for_select(SolidOps::JobQuery::STATES.map { |s| [s == "claimed" ? "running" : s, s] }, filters[:state]), include_blank: "All" %></label>
-  <label>Queue <%= select_tag :queue, options_for_select(@queue_names, filters[:queue]), include_blank: "All" %></label>
-  <label>Class <%= text_field_tag :job_class, filters[:job_class] %></label>
-  <label>Error class <%= text_field_tag :error, filters[:error] %></label>
-  <label>Created <%= select_tag :period, options_for_select(SolidOps::JobQuery::PERIODS.keys.map { |p| ["last #{p}", p] }, filters[:period]), include_blank: "Any time" %></label>
-  <label>Search class, job id or arguments <%= search_field_tag :q, filters[:q], size: 28 %></label>
-  <button class="button primary">Filter</button> <%= link_to "Clear", solid_ops.jobs_path %>
+</div>
+<nav class="tabs" id="states" aria-label="State" data-live>
+  <% states.each do |state, label| %>
+    <%= link_to solid_ops.jobs_path(filters.except(:state).merge({ state: state }.compact)), data: { soft: true }, "aria-current": ("page" if @query.state == state) do %><%= label %><% if @state_counts && state %> <span class="count"><%= capped(@state_counts[state]) %></span><% end %><% end %>
+  <% end %>
+</nav>
+<form class="find" method="get" action="<%= solid_ops.jobs_path %>" data-soft>
+  <%= hidden_field_tag :state, filters[:state], id: nil if filters[:state] %>
+  <%= hidden_field_tag :job_class, filters[:job_class], id: nil if filters[:job_class] %>
+  <%= search_field_tag :q, filters[:q], placeholder: "Class, job id or argument", "aria-label": "Search jobs" %>
+  <%= select_tag :queue, options_for_select(@queue_names, filters[:queue]), include_blank: "Every queue", "aria-label": "Queue" %>
+  <%= select_tag :period, options_for_select(SolidOps::JobQuery::PERIODS.keys.map { |period| ["Last #{period}", period] }, filters[:period]), include_blank: "Any time", "aria-label": "Created" %>
+  <% if @query.state == "failed" || filters[:error] %><%= text_field_tag :error, filters[:error], placeholder: "Error class", "aria-label": "Error class" %><% end %>
+  <button class="button">Search</button>
+  <% if filters.except(:state).any? %><%= link_to "Clear filters", solid_ops.jobs_path({ state: filters[:state] }.compact), class: "quiet" %><% end %>
 </form>
-<% if @jobs.any? %>
-  <%= render "solid_ops/shared/jobs_table", jobs: @jobs %>
-  <%= render "solid_ops/shared/pagination", current_page: @current_page, total_pages: @total_pages, total_count: @total_count %>
-<% else %><p class="empty">No jobs match these filters.</p><% end %>
+<% if filters[:job_class] %><p class="muted">Only <strong><%= filters[:job_class] %></strong></p><% end %>
+<div class="<%= "beside" if params[:job].present? %>">
+  <div class="list">
+    <%= form_with url: solid_ops.bulk_jobs_path, id: "bulk", class: "bulk" do %>
+      <span data-checked>Checked jobs</span>
+      <% %w[retry discard].each do |operation| %>
+        <% next unless permitted_change?(solid_ops.bulk_jobs_path, params: { operation: operation }) %>
+        <button class="button" name="operation" value="<%= operation %>"<%= tag.attributes(data: { confirm: "Discard the checked jobs? This cannot be undone." }) if operation == "discard" %>><%= operation.capitalize %></button>
+      <% end %>
+    <% end %>
+    <div id="jobs" data-live>
+      <% if @jobs.any? %>
+        <%= render "solid_ops/shared/jobs_table", jobs: @jobs, selectable: true, current: @job&.id, link: ->(job) { solid_ops.jobs_path(listing.merge(job: job.id)) } %>
+        <%= render "solid_ops/shared/pagination", current_page: @current_page, total_pages: @total_pages, total_count: @total_count %>
+      <% else %><p class="empty">No jobs match<%= " these filters" if filters.any? %>.</p><% end %>
+    </div>
+  </div>
+  <% if @job %>
+    <aside class="panel" id="panel" aria-labelledby="panel-title" tabindex="-1" data-live>
+      <header><div><h2 id="panel-title"><%= job_title(@job) %></h2><p class="muted"><%= link_to "Job #{@job.id}", solid_ops.job_path(@job.id) %> on <%= @job.queue_name %></p></div>
+        <%= link_to "Close", solid_ops.jobs_path(listing), class: "button", data: { soft: true, close: true } %></header>
+      <%= render "solid_ops/jobs/details", job: @job %>
+    </aside>
+  <% elsif params[:job].present? %>
+    <aside class="panel" id="panel"><header><p>Job <%= params[:job] %> is gone. It was discarded, or it finished and was cleared.</p>
+      <%= link_to "Close", solid_ops.jobs_path(listing), class: "button", data: { soft: true, close: true } %></header></aside>
+  <% end %>
+</div>

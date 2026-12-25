@@ -1,19 +1,31 @@
-<%= page_title "Processes", "Workers, dispatchers and schedulers that report a heartbeat" %>
-<% if @processes.any? %>
-  <div class="scroll"><table>
-    <thead><tr><th>Process</th><th>State</th><th>Host</th><th class="num">PID</th><th>Settings</th><th>Heartbeat</th><th>Started</th></tr></thead>
-    <tbody>
-      <% @processes.each do |process| %>
-        <tr>
-          <td><%= process.kind %> <span class="muted mono">#<%= process.id %></span></td>
-          <td><%= state_tag(process.last_heartbeat_at && process.last_heartbeat_at > SolidQueue.process_alive_threshold.ago ? "alive" : "stale") %></td>
-          <td class="mono"><%= process.hostname %></td>
-          <td class="num"><%= process.pid %></td>
-          <td class="wide mono"><%= (process.metadata || {}).map { |key, value| "#{key}: #{value}" }.join(", ") %></td>
-          <td class="nowrap"><%= time_ago_short(process.last_heartbeat_at) %></td>
-          <td class="nowrap mono"><%= format_datetime(process.created_at) %></td>
-        </tr>
-      <% end %>
-    </tbody>
-  </table></div>
-<% else %><p class="empty">No processes are running. Start them with <code>bin/jobs</code>.</p><% end %>
+<%= page_title "Workers", "Workers, dispatchers and schedulers that report a heartbeat" %>
+<div id="processes" data-live>
+  <% if @processes.any? %>
+    <% @processes.group_by(&:hostname).each do |host, processes| %>
+      <section>
+        <h2><%= host || "Unknown host" %></h2>
+        <div class="scroll"><table>
+          <thead><tr><th>Process</th><th>State</th><th>Works on</th><th>Threads</th><th class="mid">Last report</th><th class="mid">Up for</th></tr></thead>
+          <tbody>
+            <% processes.each do |process| %>
+              <% settings = (process.metadata || {}).to_h.with_indifferent_access %>
+              <tr>
+                <td><strong><%= process.kind %></strong><span class="more mono">pid <%= process.pid %></span></td>
+                <td><%= state_tag(process.last_heartbeat_at && process.last_heartbeat_at > SolidQueue.process_alive_threshold.ago ? "alive" : "stale") %></td>
+                <td class="wide"><%= settings[:queues]&.split(",")&.join(", ") || (settings.except(:polling_interval, :thread_pool_size, :pool_size, :pool_type).map { |key, value| "#{key.humanize}: #{value.is_a?(Array) ? value.size : value}" }.join(", ").presence) %></td>
+                <td>
+                  <% if (size = worker_threads(process)).positive? %>
+                    <% busy = @busy.fetch(process.id, 0) %>
+                    <span class="threads" role="img" aria-label="<%= busy %> of <%= size %> threads busy"><% [size, 20].min.times do |index| %><i<%= ' class="busy"'.html_safe if index < busy %>></i><% end %></span> <span class="nowrap"><%= busy %> of <%= size %></span>
+                  <% end %>
+                </td>
+                <td class="nowrap mid"><%= time_ago_short(process.last_heartbeat_at) %></td>
+                <td class="nowrap mid" title="Started <%= format_datetime(process.created_at) %>"><%= duration_since(process.created_at) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table></div>
+      </section>
+    <% end %>
+  <% else %><p class="empty">No processes are running. Start them with <code>bin/jobs</code>.</p><% end %>
+</div>

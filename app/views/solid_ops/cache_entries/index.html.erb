@@ -1,6 +1,7 @@
-<%= page_title "Cache entries" do %>
+<%= page_title "Cache" do %>
   <% if @total_entries.positive? %><%= action_button "Clear the cache", solid_ops.clear_all_cache_entries_path, confirm: "Delete all #{number_with_delimiter(@total_entries)} cache entries?", tone: "danger" %><% end %>
 <% end %>
+<%= section_tabs "Cache", "Traffic" => solid_ops.dashboard_cache_path, "Entries" => solid_ops.cache_entries_path %>
 <dl class="stats">
   <%= stat "Entries", number_with_delimiter(@total_entries) %>
   <%= stat "Size", format_bytes(@total_bytes) %>
@@ -10,7 +11,7 @@
   <% if @entries.any? %>
     <div class="filters"><label>Filter this page <input type="search" data-solid-search="cache-table"></label></div>
     <div class="scroll"><table id="cache-table">
-      <thead><tr><th data-sort="text">Key</th><th class="num" data-sort="num">Size</th><th>Written</th><th></th></tr></thead>
+      <thead><tr><th data-sort="text">Key</th><th class="num" data-sort="num">Size</th><th>Written</th><th><span class="hide">Change</span></th></tr></thead>
       <tbody>
         <% @entries.each do |entry| %>
           <tr>

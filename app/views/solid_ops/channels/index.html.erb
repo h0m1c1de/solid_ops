@@ -1,6 +1,7 @@
-<%= page_title "Channels", "#{number_with_delimiter(@total_messages)} stored messages" do %>
+<%= page_title "Cable", "#{number_with_delimiter(@total_messages)} stored messages" do %>
   <% if @total_messages.positive? %><%= action_button "Trim messages older than 1 hour", solid_ops.trim_channels_path, confirm: "Delete messages older than 1 hour?" %><% end %>
 <% end %>
+<%= section_tabs "Cable", "Broadcasts" => solid_ops.dashboard_cable_path, "Channels" => solid_ops.channels_path %>
 <% if @channels.any? %>
   <div class="scroll"><table>
     <thead><tr><th data-sort="text">Channel</th><th class="num" data-sort="num">Messages</th><th>Latest</th></tr></thead>
